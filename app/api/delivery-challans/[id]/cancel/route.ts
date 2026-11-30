@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
 
     if (existing.cogsJournal) await assertPeriodOpen('ACCOUNTING'); // the cost entry is reversed, which needs an open period
     // claim it first so two people cancelling at once put the goods back once
-    const dc: any = await DeliveryChallan.findOneAndUpdate({ _id: id, status: 'ISSUED' }, { status: 'CANCELLED', cancelReason: reason, cancelledAt: new Date() }, { new: false }).lean();
+    const dc: any = await DeliveryChallan.findOneAndUpdate({ _id: id, status: 'ISSUED' }, { status: 'CANCELLED', cancelReason: reason, cancelledAt: new Date() }, { returnDocument: 'before' }).lean();
     if (!dc) throw new HttpError(409, 'The challan was changed by someone else. Reload and try again.');
 
     if (dc.cogsJournal) {

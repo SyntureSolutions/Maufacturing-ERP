@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
               overrideReason: reason,
               overrideAt: now,
             },
-            { new: true }
+            { returnDocument: 'after' }
           );
         } else {
           updatedRecord = await WorkOrder.findOneAndUpdate(
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
               overrideReason: reason,
               overrideAt: now,
             },
-            { new: true }
+            { returnDocument: 'after' }
           );
         }
         if (updatedRecord?.orderNumber) resourceName = `Work Order ${updatedRecord.orderNumber}`;
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
               overrideReason: reason,
               overrideAt: now,
             },
-            { new: true }
+            { returnDocument: 'after' }
           );
         }
       } else if (resource === 'PurchaseOrder') {
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
               overrideReason: reason,
               overrideAt: now,
             },
-            { new: true }
+            { returnDocument: 'after' }
           );
         }
       } else if (resource === 'SalesOrder') {
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
               overrideReason: reason,
               overrideAt: now,
             },
-            { new: true }
+            { returnDocument: 'after' }
           );
         }
       }

@@ -31,7 +31,7 @@ export async function PUT(req: NextRequest) {
     const bad = unknownVariables(`${subject || ''} ${body}`, event);
     if (bad.length) return NextResponse.json({ error: `Unknown variable(s) for this event: ${bad.map(b => `{{${b}}}`).join(', ')}` }, { status: 400 });
     await dbConnect();
-    const doc = await NotificationTemplate.findOneAndUpdate({ event, channel }, { $set: { subject, body, enabled: enabled !== false } }, { upsert: true, new: true });
+    const doc = await NotificationTemplate.findOneAndUpdate({ event, channel }, { $set: { subject, body, enabled: enabled !== false } }, { upsert: true, returnDocument: 'after' });
     return NextResponse.json(doc);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

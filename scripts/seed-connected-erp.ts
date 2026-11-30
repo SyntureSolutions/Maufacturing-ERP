@@ -54,7 +54,7 @@ async function seedConnectedERP() {
         },
         invoiceTerms: 'Goods once sold will not be taken back. Interest @18% p.a. charged on delayed payments beyond 30 days.'
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Company Profile seeded.');
 
@@ -87,7 +87,7 @@ async function seedConnectedERP() {
     ];
     const catMap = new Map();
     for (const c of categories) {
-      const doc = await Category.findOneAndUpdate({ name: c.name }, c, { upsert: true, new: true });
+      const doc = await Category.findOneAndUpdate({ name: c.name }, c, { upsert: true, returnDocument: 'after' });
       catMap.set(c.name, doc._id);
     }
     console.log('✓ Categories seeded.');
@@ -215,7 +215,7 @@ async function seedConnectedERP() {
 
     const prodMap = new Map();
     for (const p of productData) {
-      const doc = await Product.findOneAndUpdate({ sku: p.sku }, p, { upsert: true, new: true });
+      const doc = await Product.findOneAndUpdate({ sku: p.sku }, p, { upsert: true, returnDocument: 'after' });
       prodMap.set(p.sku, doc);
     }
     console.log('✓ Item Master (Products) seeded.');
@@ -245,7 +245,7 @@ async function seedConnectedERP() {
           { stepNumber: 4, description: 'Drivetrain, Brakes & Final Assembly Line', machineType: 'Line Bay 1', estimatedTimeMinutes: 60 }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     await Product.findByIdAndUpdate(prodMap.get('BIK-URB-001')._id, { bomId: bomBike._id });
     console.log('✓ Bill of Materials (BOM) linked.');
@@ -259,7 +259,7 @@ async function seedConnectedERP() {
     ];
     const machineMap = new Map();
     for (const m of machines) {
-      const doc = await Machine.findOneAndUpdate({ code: m.code }, m, { upsert: true, new: true });
+      const doc = await Machine.findOneAndUpdate({ code: m.code }, m, { upsert: true, returnDocument: 'after' });
       machineMap.set(m.code, doc);
     }
     console.log('✓ Plant Machinery & Stations seeded.');
@@ -283,7 +283,7 @@ async function seedConnectedERP() {
         creditLimit: 2500000,
         isActive: true
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const customerMetro = await Customer.findOneAndUpdate(
@@ -304,7 +304,7 @@ async function seedConnectedERP() {
         creditLimit: 1500000,
         isActive: true
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ B2B Customers seeded.');
 
@@ -320,7 +320,7 @@ async function seedConnectedERP() {
         address: 'Auto Cluster, Chakan, Pune',
         gstin: '27AABCA4567F1Z3'
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const supShimano = await Supplier.findOneAndUpdate(
@@ -334,7 +334,7 @@ async function seedConnectedERP() {
         address: 'Trade Tower, BKC, Mumbai',
         gstin: '27AABCS7890D1Z2'
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     // This is our External Job Worker / Subcontractor!
@@ -349,7 +349,7 @@ async function seedConnectedERP() {
         address: 'Plot S-14, MIDC Bhosari Industrial Area, Pune',
         gstin: '27AAACZ8901D1Z9'
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Suppliers & Job Workers verified.');
 
@@ -383,7 +383,7 @@ async function seedConnectedERP() {
           grandTotal: 1091500
         }
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Quotation QT-2026-0042 seeded.');
 
@@ -418,7 +418,7 @@ async function seedConnectedERP() {
         taxInvoiceStatus: 'PARTIAL',
         taxInvoiceNumber: 'INV/2026-27/0412'
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Sales Order SO-2026-0099 seeded.');
 
@@ -454,7 +454,7 @@ async function seedConnectedERP() {
           { seq: 3, stageName: 'Powder Coating (Subcontract)', input: 50, good: 35, scrap: 0, rework: 0, operator: 'Vendor Zenith', notes: '35 received on Challan JW-OUT-2026-0001, 15 remaining at vendor', at: new Date('2026-04-12') }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const wo2 = await WorkOrder.findOneAndUpdate(
@@ -476,7 +476,7 @@ async function seedConnectedERP() {
           { seq: 4, name: 'Hydraulic Disc Brake Assembly', inQty: 0, good: 0, scrap: 0, rework: 0 }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Connected Work Orders WO-2026-0001 & WO-2026-0002 seeded.');
 
@@ -528,7 +528,7 @@ async function seedConnectedERP() {
           }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     // Challan 2: Open Outward Subcontracting
@@ -566,7 +566,7 @@ async function seedConnectedERP() {
           }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ External Job Work & ITC-04 Outward Challans JW-OUT-2026-0001 & 0002 seeded.');
 
@@ -599,7 +599,7 @@ async function seedConnectedERP() {
           }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Delivery Challan DC-2026-0045 seeded.');
 
@@ -647,7 +647,7 @@ async function seedConnectedERP() {
         ewayBillNumber: '241098765432',
         einvoiceStatus: 'REGISTERED'
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Statutory GST Tax Invoice INV/2026-27/0412 seeded.');
 
@@ -670,7 +670,7 @@ async function seedConnectedERP() {
           }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const grn = await GRN.findOneAndUpdate(
@@ -706,7 +706,7 @@ async function seedConnectedERP() {
           }
         ]
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     console.log('✓ Inward PO & GRN-2026-0012 verified.');
 

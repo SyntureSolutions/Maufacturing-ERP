@@ -94,7 +94,7 @@ export async function materialReadiness(woId: any) {
 export async function releaseMrn(mrn: any) {
   if (!['RESERVED', 'PARTIALLY_ISSUED'].includes(mrn.status)) return false;
   // claim first, so two cancellations cannot both give the stock back
-  const claimed = await MaterialRequisition.findOneAndUpdate({ _id: mrn._id, status: { $in: ['RESERVED', 'PARTIALLY_ISSUED'] } }, { status: 'CANCELLED' }, { new: false });
+  const claimed = await MaterialRequisition.findOneAndUpdate({ _id: mrn._id, status: { $in: ['RESERVED', 'PARTIALLY_ISSUED'] } }, { status: 'CANCELLED' }, { returnDocument: 'before' });
   if (!claimed) return false;
   for (const item of claimed.items) {
     // what the line still holds is its reserved quantity less what was issued; take it back from the batches it reserved from first

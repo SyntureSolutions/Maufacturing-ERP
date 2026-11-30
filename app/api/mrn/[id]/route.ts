@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
 
     await dbConnect();
     // one change at a time on a requisition: a second click or a second user waits for a retry instead of issuing the same stock twice
-    const locked = await MaterialRequisition.findOneAndUpdate({ _id: id, issueLock: { $ne: true } }, { $set: { issueLock: true } }, { new: false });
+    const locked = await MaterialRequisition.findOneAndUpdate({ _id: id, issueLock: { $ne: true } }, { $set: { issueLock: true } }, { returnDocument: 'before' });
     if (!locked) {
       if (!(await MaterialRequisition.exists({ _id: id }))) return NextResponse.json({ error: 'MRN not found.' }, { status: 404 });
       return NextResponse.json({ error: 'This requisition is being changed by someone else. Try again in a moment.' }, { status: 409 });

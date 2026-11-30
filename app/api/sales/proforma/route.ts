@@ -64,13 +64,13 @@ export async function POST(req: NextRequest) {
           updatedRecord = await SalesOrder.findByIdAndUpdate(
             salesOrderId,
             { taxInvoiceStatus: 'REQUESTED' },
-            { new: true }
+            { returnDocument: 'after' }
           );
         } else {
           updatedRecord = await SalesOrder.findOneAndUpdate(
             { $or: [{ soNumber: salesOrderId }, { quotationRef: salesOrderId }] },
             { taxInvoiceStatus: 'REQUESTED' },
-            { new: true }
+            { returnDocument: 'after' }
           );
         }
       } catch (dbErr) {

@@ -35,7 +35,7 @@ export type AccDef = (typeof ACC)[keyof typeof ACC];
 
 export async function ensureAccount(def: readonly [string, string, AccType, string]) {
   const [code, name, type, category] = def;
-  return Account.findOneAndUpdate({ code }, { $setOnInsert: { code, name, type, category, balance: 0 } }, { upsert: true, new: true });
+  return Account.findOneAndUpdate({ code }, { $setOnInsert: { code, name, type, category, balance: 0 } }, { upsert: true, returnDocument: 'after' });
 }
 
 // Throws if the date falls inside a locked period (see Period Lock settings)

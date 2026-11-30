@@ -57,7 +57,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
 
     const change = enquiryFields(body, false);
     if (!Object.keys(change).length) throw new HttpError(400, 'Send the fields to change.');
-    const saved = await Enquiry.findOneAndUpdate({ _id: id, status: 'NEW' }, { $set: change }, { new: true, runValidators: true });
+    const saved = await Enquiry.findOneAndUpdate({ _id: id, status: 'NEW' }, { $set: change }, { returnDocument: 'after', runValidators: true });
     if (!saved) throw new HttpError(409, 'The enquiry was changed by someone else. Reload and try again.');
     await logAuditEvent({ userId: user.id, userName: user.name, userRole: user.role, action: 'EDIT', resource: 'ENQUIRY', resourceId: id, resourceName: existing.enquiryNumber, details: `Edited ${Object.keys(change).join(', ')}.` });
     return NextResponse.json(saved);

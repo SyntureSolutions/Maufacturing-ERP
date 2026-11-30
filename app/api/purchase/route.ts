@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
       const set: any = { status: newStatus };
       if (newStatus === 'ORDERED') set.approvedBy = { name: user.name || 'Manager', role: user.role, date: new Date() };
       // Only the status we read may be changed: if someone moved the PO meanwhile, this does nothing
-      const updated = await PurchaseOrder.findOneAndUpdate({ _id: poId, status: po.status }, { $set: set }, { new: true });
+      const updated = await PurchaseOrder.findOneAndUpdate({ _id: poId, status: po.status }, { $set: set }, { returnDocument: 'after' });
       if (!updated) throw new HttpError(409, 'The PO changed while you were working. Reload and try again.');
       await logAuditEvent({
         ...who,

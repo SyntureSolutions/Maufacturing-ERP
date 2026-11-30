@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!existing) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     checkWeights(existing, change);
     await checkLedgers(change);
-    const product = await Product.findByIdAndUpdate(id, { $set: change }, { new: true, runValidators: true });
+    const product = await Product.findByIdAndUpdate(id, { $set: change }, { returnDocument: 'after', runValidators: true });
     if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     return NextResponse.json(product); // a failed save is an error, never the request echoed back
   } catch (error: any) {

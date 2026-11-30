@@ -37,7 +37,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ kind, lockedUpTo: null });
     }
     if (Number.isNaN(date.getTime())) return NextResponse.json({ error: 'Invalid date.' }, { status: 400 });
-    const doc = await PeriodLock.findOneAndUpdate({ kind }, { $set: { lockedUpTo: date, updatedBy: user.name } }, { upsert: true, new: true });
+    const doc = await PeriodLock.findOneAndUpdate({ kind }, { $set: { lockedUpTo: date, updatedBy: user.name } }, { upsert: true, returnDocument: 'after' });
     return NextResponse.json(doc);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

@@ -35,7 +35,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!existing) return NextResponse.json({ error: 'Supplier not found.' }, { status: 404 });
     if (body.code !== undefined && String(body.code).trim() !== existing.code) return NextResponse.json({ error: 'The Vendor ID cannot be changed.' }, { status: 400 });
     const data = await supplierData(body, existing);
-    const updated = await Supplier.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true });
+    const updated = await Supplier.findByIdAndUpdate(id, { $set: data }, { returnDocument: 'after', runValidators: true });
     return NextResponse.json(updated);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: statusOf(error) });

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const rejected: any = await CycleCount.findOneAndUpdate(
         { _id: id, status: { $in: ['PENDING_APPROVAL', 'IN_PROGRESS'] } },
         { status: 'CANCELLED', rejectionReason: rejectionReason || 'Variance rejected by Supervisor for recount.' },
-        { new: true },
+        { returnDocument: 'after' },
       );
       if (!rejected) throw new HttpError(409, 'Only a count that is waiting for approval can be rejected.');
       await logAuditEvent({ userId: user.id, userName: user.name, userRole: user.role, action: 'REJECT', resource: 'CycleCount', resourceId: id, resourceName: rejected.countNumber, details: `Rejected cycle count ${rejected.countNumber}. Reason: ${rejectionReason || 'Recount requested'}` });

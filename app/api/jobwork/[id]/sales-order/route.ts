@@ -14,8 +14,8 @@ const ROLES = ['ADMIN', 'MANAGER', 'SALES', 'PRODUCTION_MANAGER'];
 
 /** The service every job-work sales order is raised against (created on first use) */
 async function serviceProduct() {
-  const category: any = await Category.findOneAndUpdate({ slug: 'services' }, { $setOnInsert: { name: 'Services', slug: 'services' } }, { upsert: true, new: true });
-  return Product.findOneAndUpdate({ sku: 'JOBWORK-SVC' }, { $setOnInsert: { name: 'Job Work Service', sku: 'JOBWORK-SVC', category: category._id, uom: 'pcs', productType: 'FINISHED_GOOD', hsnCode: '9988', gstRate: 18, price: 0 } }, { upsert: true, new: true });
+  const category: any = await Category.findOneAndUpdate({ slug: 'services' }, { $setOnInsert: { name: 'Services', slug: 'services' } }, { upsert: true, returnDocument: 'after' });
+  return Product.findOneAndUpdate({ sku: 'JOBWORK-SVC' }, { $setOnInsert: { name: 'Job Work Service', sku: 'JOBWORK-SVC', category: category._id, uom: 'pcs', productType: 'FINISHED_GOOD', hsnCode: '9988', gstRate: 18, price: 0 } }, { upsert: true, returnDocument: 'after' });
 }
 
 // For job work done for a customer: record the customer's purchase order and prepare the sales order for the service
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const qty = job.items.reduce((s: number, i: any) => s + i.quantity, 0);
     const svc: any = await serviceProduct();
     // claim the job first so two people cannot prepare two orders
-    const claim = await JobWorkOrder.findOneAndUpdate({ _id: id, salesOrder: { $exists: false }, customerPoNumber: { $exists: false } }, { customerPoNumber: customerPo }, { new: true });
+    const claim = await JobWorkOrder.findOneAndUpdate({ _id: id, salesOrder: { $exists: false }, customerPoNumber: { $exists: false } }, { customerPoNumber: customerPo }, { returnDocument: 'after' });
     if (!claim) throw new HttpError(409, 'A sales order has already been prepared for this job.');
     try {
       const so: any = await createNumbered(SalesOrder, 'SO', 'soNumber', (soNumber) => SalesOrder.create({

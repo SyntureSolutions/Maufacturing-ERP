@@ -136,7 +136,7 @@ function ModuleDrop({ node, left, currentHref, onGo }: { node?: MenuNode; left: 
     ? <div key={`s${i}`} className="px-drop__sep" />
     : it.children
       ? <div key={it.label}><div className="px-drop__head">{it.label}</div>{it.children.map(item)}</div>
-      : <button key={it.href} className={`px-drop__item ${it.href === currentHref ? 'is-current' : ''}`} onClick={() => it.href && onGo(it.href)}>{it.label}</button>;
+      : <button key={`${it.href}|${it.label}`} className={`px-drop__item ${it.href === currentHref ? 'is-current' : ''}`} onClick={() => it.href && onGo(it.href)}>{it.label}</button>;
   return <div className="px-drop" style={{ left }} role="menu" aria-label={node.label}>{node.children.map(item)}</div>;
 }
 
@@ -216,7 +216,7 @@ function Favourites({ role, email, current }: { role: string; email: string; cur
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const saved = JSON.parse(localStorage.getItem(key) || 'null');
-      setList(Array.isArray(saved) ? saved : DEFAULT_FAVOURITES);
+      setList(Array.isArray(saved) ? Array.from(new Map(saved.map((f: Favourite) => [f.href, f])).values()) : DEFAULT_FAVOURITES);
       setCollapsed(localStorage.getItem('prodexa.favourites.collapsed') === '1');
     } catch { setList(DEFAULT_FAVOURITES); }
     /* eslint-enable react-hooks/set-state-in-effect */

@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest) {
     const doc = await CompanySettings.findOneAndUpdate(
       { key: 'company' },
       { $set: { legalName: b.legalName, gstin, pan: b.pan, address1: b.address1, address2: b.address2, city: b.city, pincode: b.pincode, stateCode: gstin ? gstin.slice(0, 2) : b.stateCode, phone: b.phone, email: b.email, bank: b.bank, invoiceTerms: b.invoiceTerms, ...(b.usePickLists !== undefined ? { usePickLists: Boolean(b.usePickLists) } : {}) } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     return NextResponse.json(doc);
   } catch (err: any) {

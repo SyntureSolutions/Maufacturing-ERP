@@ -200,7 +200,7 @@ export async function applyAdvance(billId: string, voucherId: string, requested:
   // 1. take it from the advance (guarded: it must still hold that much)
   const claimed = await Voucher.findOneAndUpdate(
     { _id: voucherId, status: 'POSTED', refDoc: { $exists: false }, $expr: { $gte: [{ $subtract: ['$amount', { $sum: { $ifNull: ['$allocations.amount', []] } }] }, amount - 0.005] } },
-    { $push: { allocations: { _id: allocationId, invoice: bill._id, invoiceNumber: bill.invoiceNumber, amount, at, by: user.name } } }, { new: true });
+    { $push: { allocations: { _id: allocationId, invoice: bill._id, invoiceNumber: bill.invoiceNumber, amount, at, by: user.name } } }, { returnDocument: 'after' });
   if (!claimed) throw new HttpError(409, 'That advance no longer has that much left.');
   // 2. give it to the bill (guarded: it must still owe that much); give the advance back if that fails
   try {

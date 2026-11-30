@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!existing) return notFound();
     if (body.code !== undefined && String(body.code).trim() !== existing.code) return NextResponse.json({ error: 'The Customer ID cannot be changed.' }, { status: 400 });
     const data = customerData(body, existing);
-    const updated = await Customer.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true });
+    const updated = await Customer.findByIdAndUpdate(id, { $set: data }, { returnDocument: 'after', runValidators: true });
     return NextResponse.json(updated);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: statusOf(error) });
