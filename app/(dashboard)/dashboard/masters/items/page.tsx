@@ -81,6 +81,7 @@ export default function ItemMasterScreen() {
   const [tab, setTab] = useState(TABS[0]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const [dialog, setDialog] = useState<null | 'locate' | 'hsn'>(null);
   const [listing, setListing] = useState(false);     // showing the list of items, not one item
   const [batches, setBatches] = useState<any[] | null>(null);
@@ -131,6 +132,8 @@ export default function ItemMasterScreen() {
         if (start) await show(String(start._id)); else setListing(true);
       } catch (e: any) {
         setLoadError(e.message);
+      } finally {
+        setInitialLoading(false);
       }
     })();
   }, [loadList, show]);
@@ -265,6 +268,59 @@ export default function ItemMasterScreen() {
     : null;
 
   const onHand = (batches || []).reduce((s, b) => s + (b.currentQuantity || 0), 0);
+
+  // Show shimmer skeleton for the main Items list while initial data is loading on refresh
+  if (initialLoading && mode === 'view' && !doc) return (
+    <section className="px-doc px-list" aria-busy="true" aria-label="Loading items">
+      <header className="px-doc__head">
+        <h1 className="px-doc__no">Items</h1>
+        <span className="px-shimmer" style={{ width: 78, height: 16 }} />
+      </header>
+      <div className="px-doc__section px-list__filters">
+        <span className="px-shimmer" style={{ width: 280, height: 34, borderRadius: 6 }} />
+        <span className="px-shimmer" style={{ width: 88, height: 32, borderRadius: 6, marginLeft: 'auto' }} />
+      </div>
+      <div className="px-doc__section px-list__chips">
+        {[64, 110, 96, 108, 102].map((w, i) => (
+          <span key={i} className="px-shimmer" style={{ width: w, height: 30, borderRadius: 999 }} />
+        ))}
+      </div>
+      <div className="px-doc__section">
+        <div className="px-table-wrap">
+          <table className="px-table">
+            <thead>
+              <tr>
+                <th style={{ width: 140 }}>Code</th>
+                <th>Item</th>
+                <th style={{ width: 150 }}>Type</th>
+                <th style={{ width: 150 }}>Category</th>
+                <th style={{ width: 60 }}>Unit</th>
+                <th style={{ width: 90 }}>HSN</th>
+                <th className="num" style={{ width: 70 }}>GST %</th>
+                <th className="num" style={{ width: 120 }}>Purchase Rate</th>
+                <th style={{ width: 80 }}>Active</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <tr key={idx}>
+                  <td><span className="px-shimmer" style={{ width: '78%', height: 14 }} /></td>
+                  <td><span className="px-shimmer" style={{ width: idx % 2 === 0 ? '72%' : '58%', height: 14 }} /></td>
+                  <td><span className="px-shimmer" style={{ width: '80%', height: 14 }} /></td>
+                  <td><span className="px-shimmer" style={{ width: '70%', height: 14 }} /></td>
+                  <td><span className="px-shimmer" style={{ width: 32, height: 14 }} /></td>
+                  <td><span className="px-shimmer" style={{ width: 58, height: 14 }} /></td>
+                  <td className="num"><span className="px-shimmer" style={{ width: 34, height: 14, marginLeft: 'auto' }} /></td>
+                  <td className="num"><span className="px-shimmer" style={{ width: 68, height: 14, marginLeft: 'auto' }} /></td>
+                  <td><span className="px-shimmer" style={{ width: 42, height: 22, borderRadius: 999 }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
 
   // the chips filter by item type
   if (listed) return (
