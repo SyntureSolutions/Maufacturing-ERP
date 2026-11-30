@@ -7,6 +7,7 @@ import { Pencil, ArrowLeft } from 'lucide-react';
 import { Field, Section, Tabs, fmtDay, fmtInr } from '@/components/common/ObjectPage';
 import { Alert } from '@/components/ui';
 import CustomerModal from '@/components/modals/CustomerModal';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Customer master as an object page: header strip, then collapsible Header (tabs) and Sales Areas.
 // Layout follows the ERP Customer Master Template: general data, company code data and sales area data.
@@ -34,7 +35,7 @@ export default function CustomerObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/dispatch" className="btn btn-secondary btn-sm w-fit">Back to customers</Link></div>;
-  if (!c) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!c) return <DetailShimmer />;
   const areas: any[] = c.salesAreas || [];
 
   return (

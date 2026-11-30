@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Request for quotation as an object page: header strip, Header tabs (vendors, rate comparison, award, requisitions)
 // and Item Overview with each vendor's price per line. Entering quotes and awarding stay on the Procurement screen.
@@ -38,7 +39,7 @@ export default function RfqObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/procurement" className="btn btn-secondary btn-sm w-fit">Back to procurement</Link></div>;
-  if (!rfq) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!rfq) return <DetailShimmer />;
 
   const items: any[] = rfq.items || [];
   const quotes: any[] = rfq.quotes || [];

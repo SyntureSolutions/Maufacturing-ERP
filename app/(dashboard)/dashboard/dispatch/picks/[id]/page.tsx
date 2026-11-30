@@ -8,6 +8,7 @@ import { Field, Section, fmtDay, fmtQty } from '@/components/common/ObjectPage';
 import { Alert } from '@/components/ui';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Pick list as an object page. The warehouse picks the planned batches, enters what was really picked (a short pick needs a reason)
 // and confirms. A delivery challan can only go out for confirmed, picked goods.
@@ -48,7 +49,7 @@ export default function PickListObjectPage() {
   };
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/dispatch" className="btn btn-secondary btn-sm w-fit">Back to dispatch</Link></div>;
-  if (!pl) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!pl) return <DetailShimmer />;
 
   const lines: any[] = pl.lines || [];
   const canWrite = WRITERS.includes(role);

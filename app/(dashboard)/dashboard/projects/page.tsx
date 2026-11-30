@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 import { 
   Briefcase, 
   Plus, 
@@ -141,10 +142,7 @@ export default function ProjectsPage() {
 
       {/* Projects Grid */}
       {loading && safeProjects.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-slate-200 shadow-sm">
-          <Loader2 className="w-12 h-12 text-indigo-500 animate-spin mb-4" />
-          <p className="text-slate-500 font-medium text-lg">Retrieving projects...</p>
-        </div>
+        <TableShimmer rows={6} cols={5} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {safeProjects.map(project => {

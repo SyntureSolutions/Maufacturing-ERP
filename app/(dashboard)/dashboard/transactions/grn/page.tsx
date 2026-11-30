@@ -7,6 +7,7 @@ import { DocCard, Field, PickButton, Pill, TabStrip, Dialog, FindDialog, useMsgB
 import { useDocToolbar, type DocMode } from '@/components/workspace/toolbar';
 import { PdfPreview, type PdfRequest } from '@/components/workspace/PdfPreview';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { DocumentFlow } from '@/components/workspace/DocumentFlow';
 
 // Goods Receipt (GRN) screen: opens on the list of receipts. New receives goods against an ordered purchase order:
@@ -61,6 +62,7 @@ export default function GoodsReceiptScreen() {
   const [tab, setTab] = useState(TABS[0]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const [listing, setListing] = useState(false);
   const [pdf, setPdf] = useState<PdfRequest | null>(null);
   const [dialog, setDialog] = useState<null | 'locate' | 'po'>(null);
@@ -120,6 +122,8 @@ export default function GoodsReceiptScreen() {
         if (start) await show(String(start._id)); else setListing(true);
       } catch (e: any) {
         setLoadError(e.message);
+      } finally {
+        setInitialLoading(false);
       }
     })();
   }, [loadList, loadPos, show, startNew]);
@@ -268,6 +272,23 @@ export default function GoodsReceiptScreen() {
   });
 
   // ---------- render ----------
+
+  if (initialLoading && mode === 'view' && !doc) return (
+    <DocListShimmer
+      title="Goods Receipts (GRN)"
+      chips={4}
+      columns={[
+        { label: 'GRN No.', width: 150 },
+        { label: 'Date', width: 100 },
+        { label: 'PO No.', width: 150 },
+        { label: 'Vendor' },
+        { label: 'Challan No.', width: 130 },
+        { label: 'Vehicle', width: 120 },
+        { label: 'QC Pending', width: 100, num: true },
+        { label: 'Status', width: 140 },
+      ]}
+    />
+  );
 
   if (listed) return (
     <>

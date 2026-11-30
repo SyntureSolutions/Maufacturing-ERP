@@ -6,6 +6,7 @@ import { TCS_GOODS } from '@/lib/tcs';
 import { DocCard, Field, PickButton, Pill, TabStrip, FindDialog, useMsgBox, fmtDate, fmtNum, isoDay } from '@/components/workspace/controls';
 import { useDocToolbar, type DocMode } from '@/components/workspace/toolbar';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { HsnPicker } from '@/components/workspace/HsnPicker';
 
 // Item master: one screen for an item's identity, how it is sold and bought (units, conversion, rates, ledgers),
@@ -271,55 +272,21 @@ export default function ItemMasterScreen() {
 
   // Show shimmer skeleton for the main Items list while initial data is loading on refresh
   if (initialLoading && mode === 'view' && !doc) return (
-    <section className="px-doc px-list" aria-busy="true" aria-label="Loading items">
-      <header className="px-doc__head">
-        <h1 className="px-doc__no">Items</h1>
-        <span className="px-shimmer" style={{ width: 78, height: 16 }} />
-      </header>
-      <div className="px-doc__section px-list__filters">
-        <span className="px-shimmer" style={{ width: 280, height: 34, borderRadius: 6 }} />
-        <span className="px-shimmer" style={{ width: 88, height: 32, borderRadius: 6, marginLeft: 'auto' }} />
-      </div>
-      <div className="px-doc__section px-list__chips">
-        {[64, 110, 96, 108, 102].map((w, i) => (
-          <span key={i} className="px-shimmer" style={{ width: w, height: 30, borderRadius: 999 }} />
-        ))}
-      </div>
-      <div className="px-doc__section">
-        <div className="px-table-wrap">
-          <table className="px-table">
-            <thead>
-              <tr>
-                <th style={{ width: 140 }}>Code</th>
-                <th>Item</th>
-                <th style={{ width: 150 }}>Type</th>
-                <th style={{ width: 150 }}>Category</th>
-                <th style={{ width: 60 }}>Unit</th>
-                <th style={{ width: 90 }}>HSN</th>
-                <th className="num" style={{ width: 70 }}>GST %</th>
-                <th className="num" style={{ width: 120 }}>Purchase Rate</th>
-                <th style={{ width: 80 }}>Active</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: 10 }).map((_, idx) => (
-                <tr key={idx}>
-                  <td><span className="px-shimmer" style={{ width: '78%', height: 14 }} /></td>
-                  <td><span className="px-shimmer" style={{ width: idx % 2 === 0 ? '72%' : '58%', height: 14 }} /></td>
-                  <td><span className="px-shimmer" style={{ width: '80%', height: 14 }} /></td>
-                  <td><span className="px-shimmer" style={{ width: '70%', height: 14 }} /></td>
-                  <td><span className="px-shimmer" style={{ width: 32, height: 14 }} /></td>
-                  <td><span className="px-shimmer" style={{ width: 58, height: 14 }} /></td>
-                  <td className="num"><span className="px-shimmer" style={{ width: 34, height: 14, marginLeft: 'auto' }} /></td>
-                  <td className="num"><span className="px-shimmer" style={{ width: 68, height: 14, marginLeft: 'auto' }} /></td>
-                  <td><span className="px-shimmer" style={{ width: 42, height: 22, borderRadius: 999 }} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <DocListShimmer
+      title="Items"
+      chips={5}
+      columns={[
+        { label: 'Code', width: 140 },
+        { label: 'Item' },
+        { label: 'Type', width: 150 },
+        { label: 'Category', width: 150 },
+        { label: 'Unit', width: 60 },
+        { label: 'HSN', width: 90 },
+        { label: 'GST %', width: 70, num: true },
+        { label: 'Purchase Rate', width: 120, num: true },
+        { label: 'Active', width: 80 },
+      ]}
+    />
   );
 
   // the chips filter by item type

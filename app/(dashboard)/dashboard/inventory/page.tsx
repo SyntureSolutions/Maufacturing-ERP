@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 import { 
   AlertTriangle, 
   Search, 
@@ -687,10 +688,7 @@ export default function InventoryPage() {
           </div>
 
           {loading && safeBatches.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-slate-200">
-              <Loader2 className="w-12 h-12 text-amber-500 animate-spin mb-4" />
-              <p className="text-slate-500 font-medium text-lg">Loading inventory batches...</p>
-            </div>
+            <TableShimmer rows={8} cols={7} />
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">

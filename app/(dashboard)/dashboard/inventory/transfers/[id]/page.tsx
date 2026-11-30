@@ -7,6 +7,7 @@ import { ArrowLeft, Send, PackageCheck } from 'lucide-react';
 import { Alert } from '@/components/ui';
 import { Field, Section, StatusField, Tabs, fmtDay, fmtInr, fmtQty } from '@/components/common/ObjectPage';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Stock transfer as an object page: toolbar (dispatch / receive), header strip, Header tabs and Item Overview.
 
@@ -46,7 +47,7 @@ export default function StockTransferObjectPage() {
   };
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/inventory?tab=transfers" className="btn btn-secondary btn-sm w-fit">Back to transfers</Link></div>;
-  if (!doc) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!doc) return <DetailShimmer />;
 
   const items: any[] = doc.items || [];
   const value = items.reduce((a, i) => a + (i.dispatchedQuantity || 0) * (i.unitCost || 0), 0);

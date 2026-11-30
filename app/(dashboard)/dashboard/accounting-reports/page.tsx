@@ -1,6 +1,7 @@
 'use client';
 
 import { PageHeader, Alert } from '@/components/ui';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 import { useCallback, useEffect, useState } from 'react';
 
 const field = 'input input-auto';
@@ -79,7 +80,7 @@ export default function AccountingReportsPage() {
         </div>
       </div>
       {error && <Alert ok={false}>{error}</Alert>}
-      {!data && !error && <p className="text-slate-400">Loading…</p>}
+      {!data && !error && <TableShimmer rows={8} cols={4} />}
 
       {data && rep === 'trial' && (
         <div className="max-w-3xl card"><table className="w-full text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="py-1 text-left">Account</th><th className="text-right">Debit</th><th className="text-right">Credit</th></tr></thead>

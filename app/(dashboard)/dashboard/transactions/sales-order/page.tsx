@@ -6,6 +6,7 @@ import { Info, NotebookPen, ListPlus, CheckCircle2, X, PauseCircle, PlayCircle, 
 import { DocCard, Field, PickButton, Pill, TabStrip, FindDialog, Dialog, useMsgBox, fmtDate, fmtNum, isoDay, type PillTone } from '@/components/workspace/controls';
 import { useDocToolbar, type DocMode } from '@/components/workspace/toolbar';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { PdfPreview, type PdfRequest } from '@/components/workspace/PdfPreview';
 import { computeTax, stateCodeOf, stateName } from '@/lib/gst';
 import { ChargesTable, chargeRows, chargesBody, chargesForTax, type ChargeRow } from '@/components/workspace/ChargesTable';
@@ -73,6 +74,7 @@ export default function SalesOrderScreen() {
   const [tab, setTab] = useState(TABS[0]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const [dialog, setDialog] = useState<null | 'locate' | 'customer' | 'quote' | 'addl' | { item: number }>(null);
   const [listing, setListing] = useState(false);     // showing the list of orders, not one order
 
@@ -118,6 +120,8 @@ export default function SalesOrderScreen() {
         if (q.get('new') === '1' && EDIT_ROLES.includes(session?.user?.role)) { setDraft(emptyDraft()); setMode('new'); setListing(false); }
       } catch (e: any) {
         setLoadError(e.message);
+      } finally {
+        setInitialLoading(false);
       }
     })();
   }, [loadList, show]);
@@ -366,6 +370,22 @@ export default function SalesOrderScreen() {
     </> : undefined;
   const lineGst = (i: number) => { const t = tax.items[i]; return t ? t.cgstAmount + t.sgstAmount + t.igstAmount : 0; };
   const st = doc?.status;
+
+  if (initialLoading && mode === 'view' && !doc) return (
+    <DocListShimmer
+      title="Sales Orders"
+      chips={5}
+      columns={[
+        { label: 'SO No.', width: 150 },
+        { label: 'Date', width: 100 },
+        { label: 'Customer' },
+        { label: 'Customer PO', width: 130 },
+        { label: 'Delivery', width: 100 },
+        { label: 'Value (₹)', width: 140, num: true },
+        { label: 'Status', width: 150 },
+      ]}
+    />
+  );
 
   if (listed) return (
     <>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 import Link from 'next/link';
 import { 
   Building, 
@@ -138,10 +139,7 @@ export default function SuppliersPage() {
       )}
 
       {loading && suppliers.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-slate-200">
-          <Loader2 className="w-12 h-12 text-amber-500 animate-spin mb-4" />
-          <p className="text-slate-500 font-medium text-lg">Loading suppliers...</p>
-        </div>
+        <TableShimmer rows={8} cols={6} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredSuppliers.length > 0 ? (

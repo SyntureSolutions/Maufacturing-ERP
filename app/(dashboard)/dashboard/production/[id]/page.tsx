@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import JobCardButton from '@/components/common/JobCardButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Work order as an object page: toolbar, header strip, Header tabs (general, material, quality, cost, sub-assemblies)
 // and the Routing section (stage totals and the stage log). Starting, completing and logging output stay on the Production screen.
@@ -34,7 +35,7 @@ export default function WorkOrderObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/production" className="btn btn-secondary btn-sm w-fit">Back to production</Link></div>;
-  if (!wo) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!wo) return <DetailShimmer />;
 
   const p = wo.product || {};
   const stages: any[] = wo.stages || [];
