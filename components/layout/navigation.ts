@@ -1,6 +1,7 @@
 // Which roles may open each screen (ADMIN opens everything). The menu bar hides what a role may not open; the API still enforces the real permission.
 export const ROLE_ACCESS: Record<string, string[]> = {
   '/dashboard': ['ADMIN', 'MANAGER', 'STAFF', 'SALES', 'VIEWER', 'PRODUCTION_MANAGER', 'QUALITY_INSPECTOR', 'FINANCE_MANAGER', 'HR_MANAGER', 'SUPPLY_CHAIN_MANAGER'],
+  '/dashboard/analytics': ['ADMIN', 'MANAGER', 'STAFF', 'SALES', 'VIEWER', 'PRODUCTION_MANAGER', 'QUALITY_INSPECTOR', 'FINANCE_MANAGER', 'HR_MANAGER', 'SUPPLY_CHAIN_MANAGER'],
   '/dashboard/products': ['ADMIN', 'MANAGER', 'STAFF', 'SALES', 'VIEWER', 'PRODUCTION_MANAGER', 'QUALITY_INSPECTOR', 'HR_MANAGER'],
   '/dashboard/suppliers': ['ADMIN', 'MANAGER', 'VIEWER', 'SUPPLY_CHAIN_MANAGER'],
   '/dashboard/source-lists': ['ADMIN', 'MANAGER', 'SUPPLY_CHAIN_MANAGER', 'VIEWER'],

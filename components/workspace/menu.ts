@@ -119,6 +119,7 @@ export const MENU: MenuNode[] = [
   },
   {
     label: 'Reports', children: [
+      { label: 'Platform Analytics', href: '/dashboard/analytics' },
       { label: 'Executive Dashboard', href: '/dashboard/executive' },
       { label: 'Management Reports', href: '/dashboard/reports' },
       { label: 'Report Builder', href: '/dashboard/bi' },
