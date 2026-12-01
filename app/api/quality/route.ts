@@ -116,7 +116,7 @@ export async function PATCH(req: NextRequest) {
     if (assignedDate) set.assignedDate = new Date(assignedDate);
     if (status === 'PASSED' || status === 'FAILED') { set.status = status; set.completedDate = new Date(); }
     // PENDING -> result happens once; a repeat finds it already decided and gets 409
-    const check: any = await QualityCheck.findOneAndUpdate({ _id: id, status: 'PENDING' }, set, { new: true });
+    const check: any = await QualityCheck.findOneAndUpdate({ _id: id, status: 'PENDING' }, set, { returnDocument: 'after' });
     if (!check) throw new HttpError(409, 'The check was decided by someone else a moment ago.');
 
     let batchOutcome: QcOutcome | null = null;

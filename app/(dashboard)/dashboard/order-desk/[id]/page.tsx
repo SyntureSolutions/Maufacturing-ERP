@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Sales order as an object page: toolbar, header strip of key fields, then collapsible Header (tabs),
 // Item Overview (grid table) and Item Detail (tabs for the chosen line). Hold history and the below-MSP
@@ -58,7 +59,7 @@ export default function SalesOrderObjectPage() {
   };
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/order-desk" className="btn btn-secondary btn-sm w-fit">Back to the Order Desk</Link></div>;
-  if (!so) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!so) return <DetailShimmer />;
 
   const c = so.customer || {};
   const items: any[] = so.items || [];

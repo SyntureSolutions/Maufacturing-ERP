@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, RefreshCw } from 'lucide-react';
 import { DocCard, Pill, fmtDate, fmtNum, type PillTone } from '@/components/workspace/controls';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 
 // Stock by item: every item in the item master with its stock, worked out from batches, open POs and open work orders.
 // A row opens the item in the item master; "New item" opens a blank item there. Batches stay on Stock & Batches.
@@ -88,7 +89,7 @@ export default function StockByItemScreen() {
       </div>
 
       <div className="px-doc__section">
-        {error ? <div className="px-error">{error}</div> : !rows ? <div className="px-empty">Loading…</div> : (
+        {error ? <div className="px-error">{error}</div> : !rows ? <TableShimmer rows={10} cols={8} /> : (
           <div className="px-table-wrap">
             <table className="px-table">
               <thead><tr>

@@ -44,7 +44,7 @@ function Shell({ user, company, children }: { user: ShellUser | null; company: s
   const [calc, setCalc] = useState(false);
 
   const signOut = useCallback(async () => {
-    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { }
     window.location.href = '/login';
   }, []);
 
@@ -123,7 +123,6 @@ function AppBar({ menu, currentModule, currentHref, company, user, onCalc, onSig
         <span className="px-chip" title="Company">{company}</span>
         <span className="px-chip" title="Financial year">{financialYear()}</span>
         <button className="px-iconbtn" onClick={onCalc} title="Calculator" aria-label="Calculator"><CalcIcon /></button>
-        <button className="px-iconbtn" onClick={() => window.open('/docs', '_blank')} title="Help" aria-label="Help"><CircleHelp /></button>
         <button className="px-avatar" onClick={() => setOpen(o => (o === '__user' ? null : '__user'))} title={name} aria-label="User menu">{initials || 'U'}</button>
       </div>
     </header>
@@ -136,7 +135,7 @@ function ModuleDrop({ node, left, currentHref, onGo }: { node?: MenuNode; left: 
     ? <div key={`s${i}`} className="px-drop__sep" />
     : it.children
       ? <div key={it.label}><div className="px-drop__head">{it.label}</div>{it.children.map(item)}</div>
-      : <button key={it.href} className={`px-drop__item ${it.href === currentHref ? 'is-current' : ''}`} onClick={() => it.href && onGo(it.href)}>{it.label}</button>;
+      : <button key={`${it.href}|${it.label}`} className={`px-drop__item ${it.href === currentHref ? 'is-current' : ''}`} onClick={() => it.href && onGo(it.href)}>{it.label}</button>;
   return <div className="px-drop" style={{ left }} role="menu" aria-label={node.label}>{node.children.map(item)}</div>;
 }
 
@@ -216,13 +215,13 @@ function Favourites({ role, email, current }: { role: string; email: string; cur
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const saved = JSON.parse(localStorage.getItem(key) || 'null');
-      setList(Array.isArray(saved) ? saved : DEFAULT_FAVOURITES);
+      setList(Array.isArray(saved) ? Array.from(new Map(saved.map((f: Favourite) => [f.href, f])).values()) : DEFAULT_FAVOURITES);
       setCollapsed(localStorage.getItem('prodexa.favourites.collapsed') === '1');
     } catch { setList(DEFAULT_FAVOURITES); }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [key]);
-  const save = (l: Favourite[]) => { setList(l); try { localStorage.setItem(key, JSON.stringify(l)); } catch {} };
-  const toggle = () => setCollapsed(c => { try { localStorage.setItem('prodexa.favourites.collapsed', c ? '0' : '1'); } catch {} return !c; });
+  const save = (l: Favourite[]) => { setList(l); try { localStorage.setItem(key, JSON.stringify(l)); } catch { } };
+  const toggle = () => setCollapsed(c => { try { localStorage.setItem('prodexa.favourites.collapsed', c ? '0' : '1'); } catch { } return !c; });
   const here = pathname + (tab ? `?tab=${tab}` : '');
   const canAdd = !!list && pathname !== '/dashboard' && !list.some(f => f.href === here);
   const add = () => { if (canAdd) save([...(list || []), { label: current?.label || pathname.split('/').pop() || 'Screen', href: here }]); };

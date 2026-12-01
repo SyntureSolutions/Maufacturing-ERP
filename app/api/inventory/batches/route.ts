@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     } else {
       set.location = loc;
     }
-    const updated = await Batch.findByIdAndUpdate(batchId, { $set: set }, { new: true });
+    const updated = await Batch.findByIdAndUpdate(batchId, { $set: set }, { returnDocument: 'after' });
     await logAuditEvent({ userId: user.id, userName: user.name, userRole: user.role, action: 'EDIT', resource: 'Batch', resourceId: String(batchId), resourceName: batch.batchNumber, details: `Location changed from "${batch.location}" to "${set.location}".` });
     return NextResponse.json(updated);
   } catch (error: any) {

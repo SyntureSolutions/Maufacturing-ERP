@@ -7,6 +7,7 @@ import { Pencil, ArrowLeft } from 'lucide-react';
 import { Field, Section, Tabs, fmtDay, fmtInr, fmtQty } from '@/components/common/ObjectPage';
 import { Alert } from '@/components/ui';
 import ProductModal from '@/components/modals/ProductModal';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Material master as an object page: header strip, then collapsible Header (tabs) and Stock by Batch.
 // Layout follows the ERP Material Master Template: basic data, plant data (MRP, storage) and accounting.
@@ -34,7 +35,7 @@ export default function MaterialObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/products" className="btn btn-secondary btn-sm w-fit">Back to materials</Link></div>;
-  if (!p) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!p) return <DetailShimmer />;
   const inStock = batches.filter(b => (b.currentQuantity || 0) > 0);
   const total = inStock.reduce((a, b) => a + (b.currentQuantity || 0), 0);
   const reserved = inStock.reduce((a, b) => a + (b.allocatedQuantity || 0), 0);

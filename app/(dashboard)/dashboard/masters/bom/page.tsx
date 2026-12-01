@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { DocCard, Pill, TabStrip, FindDialog, useMsgBox, fmtDate, fmtNum, type PillTone } from '@/components/workspace/controls';
 import { useDocToolbar } from '@/components/workspace/toolbar';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { PdfPreview, type PdfRequest } from '@/components/workspace/PdfPreview';
 import BOMModal from '@/components/modals/BOMModal';
 
@@ -154,6 +155,22 @@ export default function BomScreen() {
   };
 
   // ---------- render ----------
+
+  if (boms === null && !doc && !error) return (
+    <DocListShimmer
+      title="Bills of Materials"
+      chips={4}
+      columns={[
+        { label: 'Item code', width: 140 },
+        { label: 'Item' },
+        { label: 'Version', width: 90 },
+        { label: 'Makes', width: 110, num: true },
+        { label: 'Lines', width: 70, num: true },
+        { label: 'Changed', width: 100 },
+        { label: 'Status', width: 190 },
+      ]}
+    />
+  );
 
   // every version of every BOM; the chips filter by status
   if (listing) return (

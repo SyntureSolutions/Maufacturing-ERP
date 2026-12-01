@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Quotation as an object page: toolbar, header strip of key fields, then collapsible Header (tabs),
 // Item Overview (grid table) and Item Detail. Revising, discount requests and marking a deal won or lost
@@ -39,7 +40,7 @@ export default function QuotationObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/crm" className="btn btn-secondary btn-sm w-fit">Back to CRM</Link></div>;
-  if (!q) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!q) return <DetailShimmer />;
 
   const c = q.customer || {};
   const items: any[] = q.items || [];

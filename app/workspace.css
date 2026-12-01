@@ -273,3 +273,16 @@ textarea.px-input { height: auto; min-height: 110px; padding: 8px 10px; resize: 
 .px-list__total td { position: sticky; bottom: 0; background: #f4f7fb; border-top: 1px solid var(--px-line-strong); font-weight: 700; }
 .px-table tbody tr:focus-visible td { background: var(--px-blue-soft); outline: none; }
 .px-cmd.is-pressed { background: var(--px-blue-soft); color: var(--px-blue-dark); }
+
+/* ---------- Shimmer skeleton ---------- */
+@keyframes px-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.px-shimmer {
+  display: block;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e8edf4 25%, #f5f8fc 50%, #e8edf4 75%);
+  background-size: 200% 100%;
+  animation: px-shimmer 1.4s ease-in-out infinite;
+}

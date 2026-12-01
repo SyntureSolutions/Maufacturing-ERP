@@ -83,7 +83,13 @@ export default function StorageLocationsPage() {
                   <button className={`${btn} ${l.isActive ? 'btn-danger' : 'btn-primary'}`} disabled={busy} onClick={() => toggle(l)}>{l.isActive ? 'Take out of use' : 'Put in use'}</button>
                 </div>}</td>
               </tr>))}
-            {!rows.length && <tr><td colSpan={8} className="p-8 text-center text-sm text-slate-400">Loading…</td></tr>}
+            {!rows.length && Array.from({ length: 6 }).map((_, i) => (
+              <tr key={i}>
+                {Array.from({ length: 8 }).map((__, c) => (
+                  <td key={c} className="p-3"><span className="px-shimmer" style={{ width: c === 7 ? 72 : '75%', height: 14 }} /></td>
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

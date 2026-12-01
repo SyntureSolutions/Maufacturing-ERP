@@ -10,6 +10,7 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import TaxItemsTable from '@/components/common/TaxItemsTable';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Vendor bill as an object page: header strip, Header tabs and the item overview.
 // Paying the bill, applying an advance and booking a return stay on the Vendor Bills and Purchase screens.
@@ -32,7 +33,7 @@ export default function VendorBillObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/vendor-bills" className="btn btn-secondary btn-sm w-fit">Back to vendor bills</Link></div>;
-  if (!bill) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!bill) return <DetailShimmer />;
 
   const s = bill.supplier || {};
   const returned = (bill.items || []).reduce((a: number, i: any) => a + (i.returnedQty || 0), 0);

@@ -9,6 +9,7 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import { Field, Section, StatusField, Tabs, fmtDay, fmtInr, fmtQty } from '@/components/common/ObjectPage';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Purchase requisition (indent) as an object page: header strip, Header tabs, Item Overview and Item Detail.
 
@@ -45,7 +46,7 @@ export default function RequisitionObjectPage() {
   };
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/procurement" className="btn btn-secondary btn-sm w-fit">Back to procurement</Link></div>;
-  if (!doc) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!doc) return <DetailShimmer />;
 
   const items: any[] = doc.items || [];
   const line = items[Math.min(lineIdx, items.length - 1)];

@@ -86,7 +86,7 @@ export async function cancelBillOfEntry(id: string, reason: string, user: { id?:
   if (!boe) throw new HttpError(404, 'Bill of Entry not found.');
   if (boe.status === 'CANCELLED') throw new HttpError(409, 'This Bill of Entry is already cancelled.');
   await assertPeriodOpen('ACCOUNTING');
-  const claimed = await BillOfEntry.findOneAndUpdate({ _id: id, status: 'POSTED' }, { status: 'CANCELLED', cancelReason: reason }, { new: false });
+  const claimed = await BillOfEntry.findOneAndUpdate({ _id: id, status: 'POSTED' }, { status: 'CANCELLED', cancelReason: reason }, { returnDocument: 'before' });
   if (!claimed) throw new HttpError(409, 'It was changed by someone else. Reload and try again.');
   try {
     const original: any = await JournalEntry.findById(boe.journalEntry).lean();

@@ -10,6 +10,7 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import TaxItemsTable from '@/components/common/TaxItemsTable';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Tax invoice (sales) as an object page: header strip, Header tabs and the item overview.
 // E-invoice, e-way bill and payment recording stay on the Dispatch and Vouchers screens.
@@ -34,7 +35,7 @@ export default function TaxInvoiceObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/dispatch" className="btn btn-secondary btn-sm w-fit">Back to dispatch</Link></div>;
-  if (!inv) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!inv) return <DetailShimmer />;
 
   const credited = inv.creditedAmount || 0;
   const outstanding = Math.round((inv.totalAmount - (inv.amountPaid || 0) - credited) * 100) / 100;

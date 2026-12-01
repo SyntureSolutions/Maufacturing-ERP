@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     if (started.length) throw new HttpError(409, `Work has already started: ${(started as any[]).map(w => w.woNumber).join(', ')}. Stop it before cancelling the order.`);
 
     // claim the order first so two people cancelling at once do it once
-    const claimed: any = await SalesOrder.findOneAndUpdate({ _id: so._id, status: { $in: ['DRAFT', 'APPROVED', 'ON_HOLD'] }, approvalPending: { $ne: true } }, { status: 'CANCELLED', allocatedBatches: [], $unset: { hold: 1 } }, { new: false });
+    const claimed: any = await SalesOrder.findOneAndUpdate({ _id: so._id, status: { $in: ['DRAFT', 'APPROVED', 'ON_HOLD'] }, approvalPending: { $ne: true } }, { status: 'CANCELLED', allocatedBatches: [], $unset: { hold: 1 } }, { returnDocument: 'before' });
     if (!claimed) throw new HttpError(409, 'The order was changed by someone else. Reload and try again.');
 
     await deallocateStock((claimed.allocatedBatches || []).map((a: any) => ({ batchId: String(a.batch), quantity: a.quantity })));

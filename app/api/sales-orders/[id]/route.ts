@@ -64,7 +64,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     // the guard makes sure nothing changed state or lock since we looked
     const saved = await SalesOrder.findOneAndUpdate(
       { _id: id, status: so.status, priceLocked: !!so.priceLocked, taxInvoiceStatus: so.taxInvoiceStatus || 'UNINVOICED', updatedAt: so.updatedAt },
-      update, { new: true },
+      update, { returnDocument: 'after' },
     );
     if (!saved) throw new HttpError(409, 'The order was changed by someone else. Reload and try again.');
 

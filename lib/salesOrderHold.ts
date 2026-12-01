@@ -24,7 +24,7 @@ export async function holdSalesOrder(id: string, reason: string, user: Actor) {
   const held = await SalesOrder.findOneAndUpdate(
     { _id: so._id, status: so.status, approvalPending: { $ne: true }, updatedAt: so.updatedAt },
     { $set: { status: 'ON_HOLD', hold: { fromStatus: so.status, ...entry } }, $push: { holdHistory: { action: 'HOLD', ...entry } } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!held) throw new HttpError(409, 'The order was changed by someone else. Reload and try again.');
   await logAuditEvent({ userId: user.id, userName: user.name, userRole: user.role, action: 'EDIT', resource: 'SALES_ORDER', resourceId: String(so._id), resourceName: so.soNumber, details: `Put on hold (was ${so.status}).`, reason: entry.reason }).catch(() => {});
@@ -41,7 +41,7 @@ export async function releaseSalesOrder(id: string, remarks: string, user: Actor
   const released = await SalesOrder.findOneAndUpdate(
     { _id: so._id, status: 'ON_HOLD', updatedAt: so.updatedAt },
     { $set: { status: so.hold.fromStatus }, $unset: { hold: 1 }, $push: { holdHistory: { action: 'RELEASE', ...entry } } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!released) throw new HttpError(409, 'The order was changed by someone else. Reload and try again.');
   await logAuditEvent({ userId: user.id, userName: user.name, userRole: user.role, action: 'APPROVE', resource: 'SALES_ORDER', resourceId: String(so._id), resourceName: so.soNumber, details: `Released from hold back to ${so.hold.fromStatus}.`, reason: entry.reason }).catch(() => {});

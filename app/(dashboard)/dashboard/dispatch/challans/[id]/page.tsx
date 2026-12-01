@@ -10,6 +10,7 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import TaxItemsTable from '@/components/common/TaxItemsTable';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Delivery challan (CGST Rule 55) as an object page: header strip, Header tabs and the item overview.
 // Issuing, cancelling and invoicing stay on the Dispatch screen.
@@ -35,7 +36,7 @@ export default function ChallanObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/dispatch" className="btn btn-secondary btn-sm w-fit">Back to dispatch</Link></div>;
-  if (!dc) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!dc) return <DetailShimmer />;
 
   const moves: any[] = dc.stockMovements || [];
   const short: any[] = dc.stockShortfall || [];

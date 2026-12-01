@@ -7,6 +7,7 @@ import { Pencil, ArrowLeft } from 'lucide-react';
 import { Field, Section, Tabs, fmtDay, fmtInr } from '@/components/common/ObjectPage';
 import { Alert } from '@/components/ui';
 import SupplierModal from '@/components/modals/SupplierModal';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Vendor master as an object page: header strip, then collapsible Header (tabs).
 // Layout follows the ERP Vendor Master Template: general data, company code data, purchasing data and partner functions.
@@ -30,7 +31,7 @@ export default function VendorObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/suppliers" className="btn btn-secondary btn-sm w-fit">Back to vendors</Link></div>;
-  if (!s) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!s) return <DetailShimmer />;
 
   return (
     <div className="ui-page !gap-0">

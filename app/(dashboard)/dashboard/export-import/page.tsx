@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 import { 
   Globe2, 
   FileText, 
@@ -121,10 +122,7 @@ export default function ExportImportPage() {
         </div>
 
         {loading && safeDocs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 className="w-10 h-10 text-indigo-500 animate-spin mb-3" />
-            <p className="text-slate-500 text-sm font-medium">Retrieving customs documents...</p>
-          </div>
+          <TableShimmer rows={6} cols={6} />
         ) : (
           <div className="overflow-x-auto border border-slate-100 rounded-xl">
             <table className="w-full text-left text-sm text-slate-700">

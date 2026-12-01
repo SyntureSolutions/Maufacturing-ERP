@@ -9,7 +9,7 @@ export async function approveSalesOrder(soId: string, actor: { id?: string; name
   const found: any = await SalesOrder.findById(soId).select('status').lean();
   if (!found) throw new HttpError(404, 'Sales Order not found');
   // Claim the approval first, so two people approving at once reserve stock once
-  const so: any = await SalesOrder.findOneAndUpdate({ _id: soId, status: 'DRAFT' }, { status: 'APPROVED', approvalPending: false }, { new: true });
+  const so: any = await SalesOrder.findOneAndUpdate({ _id: soId, status: 'DRAFT' }, { status: 'APPROVED', approvalPending: false }, { returnDocument: 'after' });
   if (!so) throw new HttpError(400, `Sales Order is already in status '${found.status}'`);
 
   // Reserve what is in stock, earliest expiry first. A partly covered order keeps what could be reserved; the rest is reported as a shortfall.

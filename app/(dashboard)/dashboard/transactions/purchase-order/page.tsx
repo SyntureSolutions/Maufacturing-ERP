@@ -7,6 +7,7 @@ import { DocCard, Field, PickButton, Pill, TabStrip, Dialog, FindDialog, useMsgB
 import { useDocToolbar, type DocMode } from '@/components/workspace/toolbar';
 import { PdfPreview, type PdfRequest } from '@/components/workspace/PdfPreview';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { DocumentFlow } from '@/components/workspace/DocumentFlow';
 import { CHARGE_LABELS, computeTax, stateCodeOf, stateName } from '@/lib/gst';
 import { orderView } from '@/lib/purchaseUnits';
@@ -73,6 +74,7 @@ export default function PurchaseOrderScreen() {
   const [tab, setTab] = useState(TABS[0]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const [dialog, setDialog] = useState<null | 'locate' | 'supplier' | 'indent' | 'addl' | 'narration' | { item: number }>(null);
   const [selLine, setSelLine] = useState<number | null>(null);
   const [listing, setListing] = useState(false);     // showing the list of orders, not one order
@@ -117,6 +119,8 @@ export default function PurchaseOrderScreen() {
         if (start) await show(String(start._id)); else setListing(true);
       } catch (e: any) {
         setLoadError(e.message);
+      } finally {
+        setInitialLoading(false);
       }
     })();
   }, [loadList, show]);
@@ -300,6 +304,22 @@ export default function PurchaseOrderScreen() {
         { label: 'Amount', width: 120, num: true, value: p => fmtNum(p.totalAmount) },
         { label: 'Status', width: 140, value: p => STATUS_TEXT[p.status] || p.status },
       ]} />);
+
+  if (initialLoading && mode === 'view' && !doc) return (
+    <DocListShimmer
+      title="Purchase Orders"
+      chips={5}
+      columns={[
+        { label: 'PO No.', width: 150 },
+        { label: 'Date', width: 100 },
+        { label: 'Vendor' },
+        { label: 'Expected', width: 100 },
+        { label: 'Items', width: 70, num: true },
+        { label: 'Amount (₹)', width: 140, num: true },
+        { label: 'Status', width: 160 },
+      ]}
+    />
+  );
 
   if (listed) return (
     <>

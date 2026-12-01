@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     await dbConnect();
     // one stage entry at a time per work order, so two people logging together cannot both use the same available units
-    const got = await WorkOrder.findOneAndUpdate({ _id: id, outputLock: { $ne: true } }, { $set: { outputLock: true } }, { new: false });
+    const got = await WorkOrder.findOneAndUpdate({ _id: id, outputLock: { $ne: true } }, { $set: { outputLock: true } }, { returnDocument: 'before' });
     if (!got) {
       if (!(await WorkOrder.exists({ _id: id }))) throw new HttpError(404, 'Work order not found.');
       throw new HttpError(409, 'Another stage entry is being saved for this work order. Try again in a moment.');

@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
 
     // issue it once even if two people press the button at the same moment
     const issued: any = await createNumbered(JobWorkOrder, 'JWPO', 'poNumber', async (poNumber) => {
-      const done = await JobWorkOrder.findOneAndUpdate({ _id: id, poNumber: { $exists: false } }, { poNumber, poIssuedAt: new Date(), processingCharge: charge, poGstRate: gst, poTerms: String(b?.terms || '').trim() || undefined }, { new: true });
+      const done = await JobWorkOrder.findOneAndUpdate({ _id: id, poNumber: { $exists: false } }, { poNumber, poIssuedAt: new Date(), processingCharge: charge, poGstRate: gst, poTerms: String(b?.terms || '').trim() || undefined }, { returnDocument: 'after' });
       if (!done) throw new HttpError(409, 'A purchase order was just issued for this job. Reload.');
       return done;
     });

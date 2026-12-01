@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     if (b._id && !existing) return NextResponse.json({ error: 'Customer not found.' }, { status: 404 });
     const data = customerData(b, existing);
     if (b._id) {
-      const updated = await Customer.findByIdAndUpdate(b._id, { $set: data }, { new: true, runValidators: true });
+      const updated = await Customer.findByIdAndUpdate(b._id, { $set: data }, { returnDocument: 'after', runValidators: true });
       return NextResponse.json(updated);
     }
     // A Customer ID from the template is kept; otherwise the next CUST number is used.

@@ -10,6 +10,7 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import TaxItemsTable from '@/components/common/TaxItemsTable';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Pro-forma invoice as an object page: header strip, Header tabs and the item overview.
 // Converting it to the tax invoice or cancelling it stays on the Dispatch screen.
@@ -33,7 +34,7 @@ export default function ProformaObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/dispatch" className="btn btn-secondary btn-sm w-fit">Back to dispatch</Link></div>;
-  if (!pi) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!pi) return <DetailShimmer />;
   const bank = pi.bank || {};
 
   return (

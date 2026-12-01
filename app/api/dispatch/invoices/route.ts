@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     const ctx = await loadSalesContext(salesOrderId, placeOfSupply || dc?.placeOfSupply, { kind: 'invoice', lines });
     // Claim the challan first (ISSUED -> INVOICED), so it cannot be cancelled, or invoiced twice, while the invoice is being made
     if (dc) {
-      const claimed = await DeliveryChallan.findOneAndUpdate({ _id: dc._id, status: 'ISSUED' }, { status: 'INVOICED' }, { new: true });
+      const claimed = await DeliveryChallan.findOneAndUpdate({ _id: dc._id, status: 'ISSUED' }, { status: 'INVOICED' }, { returnDocument: 'after' });
       if (!claimed) return NextResponse.json({ error: `Challan ${dc.number} was changed by someone else. Reload and try again.` }, { status: 409 });
     }
     let invoice: any;

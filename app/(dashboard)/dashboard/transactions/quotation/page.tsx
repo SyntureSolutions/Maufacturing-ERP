@@ -6,6 +6,7 @@ import { Info, ListPlus, X, Send, Eye, Trophy, ThumbsDown, BadgePercent, CheckCi
 import { DocCard, Field, PickButton, Pill, TabStrip, FindDialog, Dialog, useMsgBox, fmtDate, fmtNum, isoDay, type PillTone } from '@/components/workspace/controls';
 import { useDocToolbar, type DocMode } from '@/components/workspace/toolbar';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { PdfPreview, type PdfRequest } from '@/components/workspace/PdfPreview';
 import { computeTax, stateCodeOf, stateName } from '@/lib/gst';
 import { TERMS_PRESETS, INCOTERMS, rev } from '@/lib/quoteTerms';
@@ -79,6 +80,7 @@ export default function QuotationScreen() {
   const [tab, setTab] = useState(TABS[0]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const [dialog, setDialog] = useState<null | 'locate' | 'customer' | 'addl' | 'lost' | 'discount' | { item: number }>(null);
   const [listing, setListing] = useState(false);     // showing the list of quotations, not one quotation
 
@@ -124,6 +126,8 @@ export default function QuotationScreen() {
         if (q.get('new') === '1' && EDIT_ROLES.includes(session?.user?.role)) { setDraft(emptyDraft()); setMode('new'); }
       } catch (e: any) {
         setLoadError(e.message);
+      } finally {
+        setInitialLoading(false);
       }
     })();
   }, [loadList, show]);
@@ -323,6 +327,21 @@ export default function QuotationScreen() {
   </> : undefined;
   const lineGst = (i: number) => { const t = tax.items[i]; return t ? t.cgstAmount + t.sgstAmount + t.igstAmount : 0; };
   const expired = doc && open && doc.validUntil && new Date(doc.validUntil) < new Date(new Date().toDateString());
+
+  if (initialLoading && mode === 'view' && !doc) return (
+    <DocListShimmer
+      title="Quotations"
+      chips={5}
+      columns={[
+        { label: 'Quotation', width: 160 },
+        { label: 'Date', width: 100 },
+        { label: 'Customer' },
+        { label: 'Valid Until', width: 105 },
+        { label: 'Value (₹)', width: 150, num: true },
+        { label: 'Stage', width: 150 },
+      ]}
+    />
+  );
 
   // export quotations are in their own currency, so the total counts rupee quotations only
   if (listed) return (

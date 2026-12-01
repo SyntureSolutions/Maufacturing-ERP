@@ -113,7 +113,7 @@ export async function PATCH(req: NextRequest) {
     const updated: any = await CycleCount.findOneAndUpdate(
       { _id: countId, status: { $in: ['PLANNED', 'IN_PROGRESS'] } },
       { items: processedItems, totalVarianceQuantity: totalVarQty, totalVarianceValue: totalVarVal, status: newStatus, countedAt: new Date() },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) return NextResponse.json({ error: 'The count changed while you were editing. Reload and try again.' }, { status: 409 });
     if (action === 'SUBMIT_FOR_APPROVAL') {

@@ -10,6 +10,7 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import PurchaseOrderModal from '@/components/modals/PurchaseOrderModal';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
+import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Purchase order as an object page: toolbar, header strip of key fields, then collapsible Header (tabs),
 // Item Overview (grid table) and Item Detail (tabs for the chosen line).
@@ -41,7 +42,7 @@ export default function PurchaseOrderObjectPage() {
   useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/purchase" className="btn btn-secondary btn-sm w-fit">Back to purchase orders</Link></div>;
-  if (!po) return <p className="text-sm text-[var(--erp-muted)]">Loading…</p>;
+  if (!po) return <DetailShimmer />;
 
   const s = po.supplier || {};
   const items: any[] = po.items || [];

@@ -6,6 +6,7 @@ import { TCS_GOODS } from '@/lib/tcs';
 import { DocCard, Field, PickButton, Pill, TabStrip, FindDialog, useMsgBox, fmtDate, fmtNum, isoDay } from '@/components/workspace/controls';
 import { useDocToolbar, type DocMode } from '@/components/workspace/toolbar';
 import { DocList } from '@/components/workspace/DocList';
+import { DocListShimmer } from '@/components/workspace/Shimmer';
 import { HsnPicker } from '@/components/workspace/HsnPicker';
 
 // Item master: one screen for an item's identity, how it is sold and bought (units, conversion, rates, ledgers),
@@ -81,6 +82,7 @@ export default function ItemMasterScreen() {
   const [tab, setTab] = useState(TABS[0]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const [dialog, setDialog] = useState<null | 'locate' | 'hsn'>(null);
   const [listing, setListing] = useState(false);     // showing the list of items, not one item
   const [batches, setBatches] = useState<any[] | null>(null);
@@ -131,6 +133,8 @@ export default function ItemMasterScreen() {
         if (start) await show(String(start._id)); else setListing(true);
       } catch (e: any) {
         setLoadError(e.message);
+      } finally {
+        setInitialLoading(false);
       }
     })();
   }, [loadList, show]);
@@ -265,6 +269,25 @@ export default function ItemMasterScreen() {
     : null;
 
   const onHand = (batches || []).reduce((s, b) => s + (b.currentQuantity || 0), 0);
+
+  // Show shimmer skeleton for the main Items list while initial data is loading on refresh
+  if (initialLoading && mode === 'view' && !doc) return (
+    <DocListShimmer
+      title="Items"
+      chips={5}
+      columns={[
+        { label: 'Code', width: 140 },
+        { label: 'Item' },
+        { label: 'Type', width: 150 },
+        { label: 'Category', width: 150 },
+        { label: 'Unit', width: 60 },
+        { label: 'HSN', width: 90 },
+        { label: 'GST %', width: 70, num: true },
+        { label: 'Purchase Rate', width: 120, num: true },
+        { label: 'Active', width: 80 },
+      ]}
+    />
+  );
 
   // the chips filter by item type
   if (listed) return (

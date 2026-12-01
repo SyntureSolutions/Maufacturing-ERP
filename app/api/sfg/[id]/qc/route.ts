@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const allRejected = rejected >= lot.remainingQty - 1e-9;
     const claimed: any = await SFGStock.findOneAndUpdate(
       { _id: id, qcStatus: 'PENDING', remainingQty: { $gte: rejected - 1e-9 } },
-      { qcStatus: allRejected ? 'REJECTED' : 'APPROVED', qcRejectedQty: rejected, qcBy: user.name, qcSignature: signature, qcReason: reason || undefined, qcAt: new Date(), $inc: { remainingQty: -rejected } }, { new: true });
+      { qcStatus: allRejected ? 'REJECTED' : 'APPROVED', qcRejectedQty: rejected, qcBy: user.name, qcSignature: signature, qcReason: reason || undefined, qcAt: new Date(), $inc: { remainingQty: -rejected } }, { returnDocument: 'after' });
     if (!claimed) return NextResponse.json({ error: 'The lot was just inspected or used by someone else. Reload and try again.' }, { status: 409 });
     if (rejected > 0 && claimed.stageSeq) {
       // rejected units are no longer available to the next stage of the same work order
