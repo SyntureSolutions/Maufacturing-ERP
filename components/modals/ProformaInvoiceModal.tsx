@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { 
-  X, 
-  Printer, 
-  Download, 
-  Building, 
-  FileText, 
-  Calendar, 
-  ShieldAlert, 
+import {
+  X,
+  Printer,
+  Download,
+  Building,
+  FileText,
+  Calendar,
+  ShieldAlert,
   CheckCircle2,
   Mail,
   MapPin,
@@ -26,11 +26,11 @@ interface ProformaInvoiceModalProps {
   onRequestTaxInvoice?: (orderId: string) => void;
 }
 
-export default function ProformaInvoiceModal({ 
-  isOpen, 
-  onClose, 
+export default function ProformaInvoiceModal({
+  isOpen,
+  onClose,
   order,
-  onRequestTaxInvoice 
+  onRequestTaxInvoice
 }: ProformaInvoiceModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [requesting, setRequesting] = useState(false);
@@ -42,13 +42,13 @@ export default function ProformaInvoiceModal({
   const customerGst = order.customer?.gstNumber || '27AABCP8921K1Z3';
   const customerAddress = order.customer?.address || 'Metro Logistics Complex, Pune, Maharashtra, 411019';
   const items = order.items || [];
-  
+
   const subtotal = items.reduce((sum: number, it: any) => sum + (it.totalPrice || (it.quantity * it.unitPrice) || 0), 0) || order.totalAmount || 500000;
   const indicativeGst = Math.round(subtotal * 0.18);
   const grandEstimate = subtotal + indicativeGst;
 
   const proformaNumber = order.proformaNumber || `PI-2026-${String(order.soNumber || order.quoteNumber || '001').replace(/\D/g, '').slice(-4) || '104'}`;
-  const issueDate = order.proformaIssuedAt 
+  const issueDate = order.proformaIssuedAt
     ? new Date(order.proformaIssuedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -191,7 +191,7 @@ export default function ProformaInvoiceModal({
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92vh] animate-scaleIn">
-        
+
         {/* Modal Top Bar */}
         <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -211,7 +211,7 @@ export default function ProformaInvoiceModal({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl flex items-center gap-2 transition-colors"
+              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-colors"
             >
               <Printer className="w-4 h-4" />
               Print / Save PDF
@@ -255,7 +255,7 @@ export default function ProformaInvoiceModal({
 
         {/* Document Body (Printable Area) */}
         <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-slate-50/50" ref={printRef}>
-          
+
           {/* Printable Watermark */}
           <div className="border-2 border-dashed border-amber-300 bg-amber-50/70 p-3 rounded-2xl text-center">
             <p className="text-xs font-bold text-amber-800 tracking-wider uppercase">

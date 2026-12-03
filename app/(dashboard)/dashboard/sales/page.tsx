@@ -66,7 +66,7 @@ export default function SalesWorkspacePage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [approveSo, setApproveSo] = useState<any | null>(null); // order open in the approval dialog
   const [role, setRole] = useState('');
-  useEffect(() => { fetch('/api/auth/session').then(r => r.json()).then(s => setRole(s?.user?.role || '')).catch(() => {}); }, []);
+  useEffect(() => { fetch('/api/auth/session').then(r => r.json()).then(s => setRole(s?.user?.role || '')).catch(() => { }); }, []);
 
   // New Enquiry Form
 
@@ -166,7 +166,7 @@ export default function SalesWorkspacePage() {
       q.poNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       q.enquiryRef?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesStage = selectedStage === 'ALL' || q.stage === selectedStage || 
+    const matchesStage = selectedStage === 'ALL' || q.stage === selectedStage ||
       (selectedStage === 'QUOTATION SENT' && (q.stage === 'QUOTATION SENT' || q.stage === 'QUOTATION_SENT'));
 
     const matchesDate = isWithinDateRange(q.createdAt || q.updatedAt);
@@ -335,7 +335,7 @@ export default function SalesWorkspacePage() {
           timestamp: Date.now()
         }));
       }
-    } catch (e) {}
+    } catch (e) { }
 
     try {
       const res = await fetch('/api/sales/proforma', {
@@ -388,7 +388,7 @@ export default function SalesWorkspacePage() {
         <div className="flex items-center gap-3">
           <button
             onClick={fetchAllData}
-            className="p-3 text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all shadow-sm"
+            className="p-1.5 text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all shadow-sm"
             title="Refresh Workspace"
           >
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
@@ -425,11 +425,10 @@ export default function SalesWorkspacePage() {
         {/* Step 1 */}
         <button
           onClick={() => setActiveBlock(1)}
-          className={`p-5 rounded-2xl border text-left transition-all relative overflow-hidden ${
-            activeBlock === 1
-              ? 'bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.01]'
-              : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border text-left transition-all relative overflow-hidden ${activeBlock === 1
+            ? 'bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.01]'
+            : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-sm'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${activeBlock === 1 ? 'text-amber-400' : 'text-slate-400'}`}>
@@ -451,11 +450,10 @@ export default function SalesWorkspacePage() {
         {/* Step 2 */}
         <button
           onClick={() => setActiveBlock(2)}
-          className={`p-5 rounded-2xl border text-left transition-all relative overflow-hidden ${
-            activeBlock === 2
-              ? 'bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.01]'
-              : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border text-left transition-all relative overflow-hidden ${activeBlock === 2
+            ? 'bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.01]'
+            : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-sm'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${activeBlock === 2 ? 'text-amber-400' : 'text-slate-400'}`}>
@@ -477,11 +475,10 @@ export default function SalesWorkspacePage() {
         {/* Step 3 */}
         <button
           onClick={() => setActiveBlock(3)}
-          className={`p-5 rounded-2xl border text-left transition-all relative overflow-hidden ${
-            activeBlock === 3
-              ? 'bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.01]'
-              : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border text-left transition-all relative overflow-hidden ${activeBlock === 3
+            ? 'bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.01]'
+            : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-sm'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${activeBlock === 3 ? 'text-amber-400' : 'text-slate-400'}`}>
@@ -579,14 +576,13 @@ export default function SalesWorkspacePage() {
         {/* Stage Filter Buttons / Pills */}
         <div className="pt-3 border-t border-slate-100 flex items-center gap-2 overflow-x-auto">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">Stage Filter:</span>
-          
+
           <button
             onClick={() => setSelectedStage('ALL')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-              selectedStage === 'ALL'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${selectedStage === 'ALL'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+              }`}
           >
             All Stages ({activeBlock === 1 ? enquiries.length : activeBlock === 2 ? quotations.length : salesOrders.length})
           </button>
@@ -598,11 +594,10 @@ export default function SalesWorkspacePage() {
                 <button
                   key={stg.key}
                   onClick={() => setSelectedStage(selectedStage === stg.key ? 'ALL' : stg.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    selectedStage === stg.key
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedStage === stg.key
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+                    }`}
                 >
                   <span>{stg.label}</span>
                   <span className={`px-1.5 py-0.2 rounded-full text-[11px] ${selectedStage === stg.key ? 'bg-blue-800 text-white' : 'bg-slate-200 text-slate-700'}`}>
@@ -620,11 +615,10 @@ export default function SalesWorkspacePage() {
                 <button
                   key={stg}
                   onClick={() => setSelectedStage(selectedStage === stg ? 'ALL' : stg)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    selectedStage === stg
-                      ? 'bg-amber-600 text-white shadow-md'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedStage === stg
+                    ? 'bg-amber-600 text-white shadow-md'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+                    }`}
                 >
                   <span>{stg}</span>
                   <span className={`px-1.5 py-0.2 rounded-full text-[11px] ${selectedStage === stg ? 'bg-amber-800 text-white' : 'bg-slate-200 text-slate-700'}`}>
@@ -642,11 +636,10 @@ export default function SalesWorkspacePage() {
                 <button
                   key={stg}
                   onClick={() => setSelectedStage(selectedStage === stg ? 'ALL' : stg)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    selectedStage === stg
-                      ? 'bg-emerald-600 text-white shadow-md'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedStage === stg
+                    ? 'bg-emerald-600 text-white shadow-md'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+                    }`}
                 >
                   <span>{stg}</span>
                   <span className={`px-1.5 py-0.2 rounded-full text-[11px] ${selectedStage === stg ? 'bg-emerald-800 text-white' : 'bg-slate-200 text-slate-700'}`}>
@@ -884,16 +877,16 @@ export default function SalesWorkspacePage() {
 
                           {col.key !== 'LOST_DECLINED' && col.key !== 'PO_RECEIVED' && (
                             <>
-                            {col.key === 'UNDER_REVIEW' && <button onClick={() => handleStageMoveRequest(quote, 'LOST_DECLINED')} className="btn btn-sm btn-danger ml-auto">Mark Lost</button>}
-                            <button
-                              onClick={() => {
-                                const idx = ALL_KANBAN_STAGES.findIndex(s => s.key === col.key);
-                                if (idx < ALL_KANBAN_STAGES.length - 1) handleStageMoveRequest(quote, ALL_KANBAN_STAGES[idx + 1].key);
-                              }}
-                              className="btn btn-sm btn-primary"
-                            >
-                              Advance Stage →
-                            </button>
+                              {col.key === 'UNDER_REVIEW' && <button onClick={() => handleStageMoveRequest(quote, 'LOST_DECLINED')} className="btn btn-sm btn-danger ml-auto">Mark Lost</button>}
+                              <button
+                                onClick={() => {
+                                  const idx = ALL_KANBAN_STAGES.findIndex(s => s.key === col.key);
+                                  if (idx < ALL_KANBAN_STAGES.length - 1) handleStageMoveRequest(quote, ALL_KANBAN_STAGES[idx + 1].key);
+                                }}
+                                className="btn btn-sm btn-primary"
+                              >
+                                Advance Stage →
+                              </button>
                             </>
                           )}
                         </div>
@@ -945,7 +938,7 @@ export default function SalesWorkspacePage() {
                 Sales Order Processing & Stock Fulfillment Hub
               </h3>
               <p className="text-xs text-slate-500">
-                Post-Win Fulfillment Engine: Sales Orders start in <strong className="text-slate-900">DRAFT</strong> (no stock reserved). 
+                Post-Win Fulfillment Engine: Sales Orders start in <strong className="text-slate-900">DRAFT</strong> (no stock reserved).
                 Stock is reserved via <strong className="text-emerald-700">FEFO Batch Allocation</strong> upon explicit SO Order Approval.
               </p>
             </div>
@@ -1203,7 +1196,7 @@ export default function SalesWorkspacePage() {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <form onSubmit={handleCreateQuote} className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <h3 className="text-lg font-bold text-slate-900">Create New B2B Deal Quote</h3>
-            
+
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Customer / Dealer Name</label>

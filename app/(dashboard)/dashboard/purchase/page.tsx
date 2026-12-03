@@ -5,11 +5,11 @@ import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import React, { useState, useEffect } from 'react';
 import { TableShimmer } from '@/components/workspace/Shimmer';
-import { 
-  ShoppingCart, 
-  Search, 
-  Plus, 
-  MoreVertical, 
+import {
+  ShoppingCart,
+  Search,
+  Plus,
+  MoreVertical,
   ChevronRight,
   RefreshCcw,
   Loader2,
@@ -90,7 +90,7 @@ export default function PurchasePage() {
       if (res.ok) {
         setThresholds(await res.json());
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export default function PurchasePage() {
           const { user } = await sessionRes.json();
           setUserRole(user?.role || 'MANAGER');
         }
-      } catch (e) {}
+      } catch (e) { }
       fetchThresholds();
       fetchPOs();
     };
@@ -163,10 +163,10 @@ export default function PurchasePage() {
   };
 
   const filteredPOs = pos.filter(po => {
-    const matchesSearch = 
+    const matchesSearch =
       po.poNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (po.supplier && po.supplier.name && po.supplier.name.toLowerCase().includes(searchTerm.toLowerCase()));
-    
+
     if (!matchesSearch) return false;
 
     if (filterStage === 'PENDING') return po.status === 'PENDING_APPROVAL';
@@ -268,8 +268,8 @@ export default function PurchasePage() {
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 justify-between items-center">
         <div className="flex-1 w-full relative group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-amber-500 transition-colors" />
-          <input 
-            type="text" 
+          <input
+            type="text"
             placeholder="Search by PO number or supplier name..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -420,15 +420,15 @@ export default function PurchasePage() {
                               const scLimit = thresholds?.poSupplyChainLimit ?? 50000;
                               const finLimit = thresholds?.poFinanceLimit ?? 500000;
                               const amt = po.totalAmount || 0;
-                              
+
                               const requiresAdmin = amt > finLimit;
                               const requiresFinance = amt > scLimit && !requiresAdmin;
-                              
-                              const canApprove = requiresAdmin 
+
+                              const canApprove = requiresAdmin
                                 ? userRole === 'ADMIN'
-                                : requiresFinance 
-                                ? ['ADMIN', 'FINANCE_MANAGER'].includes(userRole)
-                                : ['ADMIN', 'FINANCE_MANAGER', 'MANAGER', 'SUPPLY_CHAIN_MANAGER'].includes(userRole);
+                                : requiresFinance
+                                  ? ['ADMIN', 'FINANCE_MANAGER'].includes(userRole)
+                                  : ['ADMIN', 'FINANCE_MANAGER', 'MANAGER', 'SUPPLY_CHAIN_MANAGER'].includes(userRole);
 
                               return (
                                 <div className="space-y-2">
@@ -508,7 +508,7 @@ export default function PurchasePage() {
                             {/* GRN Receipt Actions */}
                             {po.status === 'ORDERED' && (
                               <>
-                                <button 
+                                <button
                                   onClick={() => handleReceivePO(po)}
                                   className="btn btn-sm btn-success"
                                 >
@@ -518,7 +518,7 @@ export default function PurchasePage() {
                             )}
 
                             {po.status === 'PARTIALLY_RECEIVED' && (
-                              <button 
+                              <button
                                 onClick={() => handleReceivePO(po)}
                                 className="btn btn-sm btn-success"
                               >
@@ -544,17 +544,17 @@ export default function PurchasePage() {
       )}
 
       {/* PO Creation / Edit Modal */}
-      <PurchaseOrderModal 
-        isOpen={isPOModalOpen} 
-        onClose={() => setIsPOModalOpen(false)} 
+      <PurchaseOrderModal
+        isOpen={isPOModalOpen}
+        onClose={() => setIsPOModalOpen(false)}
         onSuccess={fetchPOs}
         po={selectedPO}
       />
 
       {/* Goods Receipt Note (GRN) Modal */}
-      <ReceiveGoodsModal 
-        isOpen={isReceiveModalOpen} 
-        onClose={() => setIsReceiveModalOpen(false)} 
+      <ReceiveGoodsModal
+        isOpen={isReceiveModalOpen}
+        onClose={() => setIsReceiveModalOpen(false)}
         onSuccess={fetchPOs}
         po={selectedPO}
       />

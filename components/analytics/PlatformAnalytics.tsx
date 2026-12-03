@@ -253,8 +253,14 @@ export default function PlatformAnalytics({ showHeader = true }: { showHeader?: 
     setError('');
     try {
       const res = await fetch(`/api/dashboard/analytics?range=${selectedRange}`, { cache: 'no-store' });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to load analytics');
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new Error(`Server returned HTTP ${res.status} (non-JSON response). If you just added or updated routes, restart the dev server.`);
+      }
+      if (!res.ok) throw new Error(json?.error || `Failed to load analytics (HTTP ${res.status})`);
       setData(json);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Unable to fetch analytics data.');
@@ -327,26 +333,26 @@ export default function PlatformAnalytics({ showHeader = true }: { showHeader?: 
   const kpiCards = [
     canViewFinance
       ? {
-          label: 'Sales Revenue',
-          value: inr(kpis.revenue),
-          sub:
-            kpis.revenueChangePct !== null
-              ? `${kpis.revenueChangePct >= 0 ? '+' : ''}${kpis.revenueChangePct}% vs prev`
-              : `${charts.salesFunnel[3]?.count ?? 0} tax invoices`,
-          trendUp: (kpis.revenueChangePct ?? 0) >= 0,
-          icon: DollarSign,
-          accent: 'text-[#12805c] bg-emerald-50',
-          href: '/dashboard/dispatch?tab=INV',
-        }
+        label: 'Sales Revenue',
+        value: inr(kpis.revenue),
+        sub:
+          kpis.revenueChangePct !== null
+            ? `${kpis.revenueChangePct >= 0 ? '+' : ''}${kpis.revenueChangePct}% vs prev`
+            : `${charts.salesFunnel[3]?.count ?? 0} tax invoices`,
+        trendUp: (kpis.revenueChangePct ?? 0) >= 0,
+        icon: DollarSign,
+        accent: 'text-[#12805c] bg-emerald-50',
+        href: '/dashboard/dispatch?tab=INV',
+      }
       : {
-          label: 'Tax Invoices',
-          value: String(charts.salesFunnel[3]?.count ?? 0),
-          sub: `${kpis.pendingSOsCount} pending sales orders`,
-          trendUp: true,
-          icon: ShoppingCart,
-          accent: 'text-[#1a86e8] bg-blue-50',
-          href: '/dashboard/dispatch?tab=INV',
-        },
+        label: 'Tax Invoices',
+        value: String(charts.salesFunnel[3]?.count ?? 0),
+        sub: `${kpis.pendingSOsCount} pending sales orders`,
+        trendUp: true,
+        icon: ShoppingCart,
+        accent: 'text-[#1a86e8] bg-blue-50',
+        href: '/dashboard/dispatch?tab=INV',
+      },
     {
       label: 'Pending Sales Orders',
       value: String(kpis.pendingSOsCount),
@@ -430,11 +436,10 @@ export default function PlatformAnalytics({ showHeader = true }: { showHeader?: 
                   key={r.key}
                   type="button"
                   onClick={() => setRange(r.key)}
-                  className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
-                    range === r.key
+                  className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${range === r.key
                       ? 'bg-[var(--px-navy)] text-white shadow-xs'
                       : 'text-[var(--px-muted)] hover:text-[var(--px-ink)]'
-                  }`}
+                    }`}
                 >
                   {r.label}
                 </button>
@@ -462,11 +467,10 @@ export default function PlatformAnalytics({ showHeader = true }: { showHeader?: 
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
-                  tab === t.key
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${tab === t.key
                     ? 'bg-[var(--px-blue)] text-white'
                     : 'bg-[#f1f5f9] text-[var(--px-muted)] hover:bg-[var(--px-blue-soft)] hover:text-[var(--px-blue-dark)]'
-                }`}
+                  }`}
               >
                 {t.label}
               </button>

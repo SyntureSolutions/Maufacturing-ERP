@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { 
-  X, 
-  Printer, 
-  Download, 
-  Building, 
-  FileText, 
-  Calendar, 
-  ShieldCheck, 
+import {
+  X,
+  Printer,
+  Download,
+  Building,
+  FileText,
+  Calendar,
+  ShieldCheck,
   CheckCircle2,
   Mail,
   MapPin,
@@ -44,7 +44,7 @@ export default function PurchaseQuotationModal({ isOpen, onClose, po }: Purchase
   const numberToWords = (num: number): string => {
     const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
     const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-    
+
     if (num === 0) return 'Zero';
     const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
     if (!n) return '';
@@ -206,7 +206,7 @@ export default function PurchaseQuotationModal({ isOpen, onClose, po }: Purchase
 
       {/* Main Letter Container */}
       <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-auto border border-slate-200 z-10 print:border-none print:shadow-none print:rounded-none print:w-full print:max-w-none">
-        
+
         {/* Top Control Bar (Hidden when printing) */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2.5">
@@ -231,15 +231,15 @@ export default function PurchaseQuotationModal({ isOpen, onClose, po }: Purchase
 
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-900 text-xs font-bold rounded-lg shadow transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold rounded-lg shadow transition-all cursor-pointer"
               title="Print document or Save as PDF"
             >
               <Printer className="w-4 h-4" />
               Print / Save PDF
             </button>
 
-            <button 
-              onClick={onClose} 
+            <button
+              onClick={onClose}
               className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors ml-2 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -249,7 +249,7 @@ export default function PurchaseQuotationModal({ isOpen, onClose, po }: Purchase
 
         {/* Printable Official Document Sheet */}
         <div ref={printRef} className="p-8 sm:p-12 text-slate-900 bg-white print:p-6">
-          
+
           {/* Header */}
           <div className="flex flex-col sm:flex-row justify-between items-start border-b-2 border-slate-900/10 pb-6 gap-6">
             <div className="space-y-1">

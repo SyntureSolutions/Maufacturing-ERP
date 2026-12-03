@@ -9,6 +9,8 @@ import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import { PdfPreview, type PdfRequest } from '@/components/workspace/PdfPreview';
 import { pdfUrl } from '@/components/workspace/PdfButton';
 import { useUrlTab } from '@/components/workspace/useUrlTab';
+import { useMsgBox } from '@/components/workspace/controls';
+import { TableShimmer } from '@/components/workspace/Shimmer';
 
 const field = 'input';
 const btn = 'btn btn-sm';
@@ -25,8 +27,11 @@ type Tab = 'PI' | 'PICK' | 'DC' | 'INV' | 'COMPANY' | 'CUSTOMERS';
 const status = (s?: string) => ({ NOT_GENERATED: 'bg-slate-100 text-slate-600', JSON_GENERATED: 'bg-amber-100 text-amber-800', REGISTERED: 'bg-emerald-100 text-emerald-800', GENERATED: 'bg-emerald-100 text-emerald-800' } as Record<string, string>)[s || 'NOT_GENERATED'];
 
 export default function DispatchPage() {
+  const box = useMsgBox();
   const [tab, setTab] = useState<Tab>('PI');
   useUrlTab(['PI', 'PICK', 'DC', 'INV', 'COMPANY', 'CUSTOMERS'] as Tab[], setTab);
+  const [role, setRole] = useState('');
+  const [loadingCustomers, setLoadingCustomers] = useState(true);
   const [orders, setOrders] = useState<any[]>([]);
   const [pis, setPis] = useState<any[]>([]);
   const [dcs, setDcs] = useState<any[]>([]);
@@ -49,7 +54,8 @@ export default function DispatchPage() {
 
   const load = useCallback(async () => {
     const get = (u: string) => api(u).then(d => (Array.isArray(d) ? d : [])).catch(() => []);
-    get('/api/customers').then(setCustomers);
+    fetch('/api/auth/session').then(r => r.json()).then(s => setRole(s?.user?.role || '')).catch(() => {});
+    get('/api/customers').then(setCustomers).finally(() => setLoadingCustomers(false));
     get('/api/pick-lists').then(setPicks);
     const [o, p, d, i, c] = await Promise.all([get('/api/sales-orders'), get('/api/proforma'), get('/api/delivery-challans'), get('/api/dispatch/invoices'), api('/api/settings/company').catch(() => ({}))]);
     setOrders(o.filter((x: any) => ['APPROVED', 'IN_FULFILLMENT', 'FULFILLED'].includes(x.status)));
@@ -60,6 +66,29 @@ export default function DispatchPage() {
   const run = async (fn: () => Promise<void>, ok: string) => {
     setMsg(null);
     try { await fn(); setMsg({ ok: true, text: ok }); await load(); } catch (e: any) { setMsg({ ok: false, text: e.message }); }
+  };
+
+  const deleteCustomer = async (c: any) => {
+    if (!(await box.confirm(`Delete customer "${c.name}" (${c.code})?`))) return;
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/customers/${c._id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setMsg({ ok: true, text: `Customer "${c.name}" deleted.` });
+        await load();
+        return;
+      }
+      if (res.status === 409 && c.isActive !== false && (await box.confirm(`${data.error}\n\nMark "${c.name}" as inactive instead?`))) {
+        await api(`/api/customers/${c._id}`, 'PATCH', { isActive: false });
+        setMsg({ ok: true, text: `Customer "${c.name}" marked inactive.` });
+        await load();
+        return;
+      }
+      setMsg({ ok: false, text: data.error || 'Could not delete customer.' });
+    } catch (e: any) {
+      setMsg({ ok: false, text: e.message || 'Could not delete customer.' });
+    }
   };
 
   const download = async (url: string, filename: string) => {
@@ -183,12 +212,23 @@ export default function DispatchPage() {
         {tab === 'CUSTOMERS' && (
           <div className="space-y-3">
             <button className={`${btn} btn-primary`} onClick={() => setCust({ name: '', billingAddress: '', gstin: '', city: '', pincode: '' })}>New customer</button>
-            {customers.map(c => (
-              <div key={c._id} className="flex flex-wrap items-center justify-between gap-2 card">
-                <div><Link href={`/dashboard/customers/${c._id}`} className="font-bold text-[var(--erp-accent)] hover:underline">{c.name}</Link> <span className="text-xs text-slate-500">{c.code}</span><div className="text-xs text-slate-500">{c.gstin || 'No GSTIN'} · State {c.stateCode || '—'} · {c.city || 'no city'} {c.pincode || ''}</div>
-                  <div className="text-xs text-slate-500">{String(c.accountGroup || 'SOLD_TO').replace(/_/g, ' ')} · {(c.salesAreas || []).length} sales area(s){c.creditLimit ? ` · credit limit ₹${Number(c.creditLimit).toLocaleString('en-IN')}` : ''}{c.isActive === false ? ' · inactive' : ''}</div></div>
-                <button className={`${btn} btn-secondary`} onClick={() => setCust(c)}>Edit</button>
-              </div>))}
+            {loadingCustomers ? (
+              <TableShimmer rows={6} cols={4} />
+            ) : customers.length === 0 ? (
+              <p className="empty">No customers yet.</p>
+            ) : (
+              customers.map(c => (
+                <div key={c._id} className="flex flex-wrap items-center justify-between gap-2 card">
+                  <div><Link href={`/dashboard/customers/${c._id}`} className="font-bold text-[var(--erp-accent)] hover:underline">{c.name}</Link> <span className="text-xs text-slate-500">{c.code}</span><div className="text-xs text-slate-500">{c.gstin || 'No GSTIN'} · State {c.stateCode || '—'} · {c.city || 'no city'} {c.pincode || ''}</div>
+                    <div className="text-xs text-slate-500">{String(c.accountGroup || 'SOLD_TO').replace(/_/g, ' ')} · {(c.salesAreas || []).length} sales area(s){c.creditLimit ? ` · credit limit ₹${Number(c.creditLimit).toLocaleString('en-IN')}` : ''}{c.isActive === false ? ' · inactive' : ''}</div></div>
+                  <div className="flex items-center gap-2">
+                    <button className={`${btn} btn-secondary`} onClick={() => setCust(c)}>Edit</button>
+                    {['ADMIN', 'MANAGER'].includes(role) && (
+                      <button className={`${btn} btn-danger`} onClick={() => deleteCustomer(c)}>Delete</button>
+                    )}
+                  </div>
+                </div>))
+            )}
             <CustomerModal isOpen={!!cust} customer={cust?._id ? cust : undefined} onClose={() => setCust(null)} onSuccess={() => { setMsg({ ok: true, text: 'Customer saved.' }); load(); }} />
           </div>
         )}

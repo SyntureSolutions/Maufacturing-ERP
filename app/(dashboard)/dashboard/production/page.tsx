@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Settings, 
-  Play, 
-  CheckCircle, 
+import {
+  Settings,
+  Play,
+  CheckCircle,
   Plus,
   RefreshCcw,
   Calendar,
@@ -66,7 +66,7 @@ export default function ProductionPage() {
           const { user } = await res.json();
           if (user?.role) setUserRole(user.role);
         }
-      } catch (e) {}
+      } catch (e) { }
     };
     fetchSession();
     fetchWorkOrders();
@@ -77,7 +77,7 @@ export default function ProductionPage() {
       const res = await fetch(`/api/production/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           status: newStatus,
           outputQuantity: newStatus === 'COMPLETED' ? 10 : undefined,
           overrideQcGate: override,
@@ -136,10 +136,10 @@ export default function ProductionPage() {
           <p className="text-slate-500 mt-1">Track work order schedules, priorities, start/end dates, and production delays.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={fetchWorkOrders} className="p-3 text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-sm transition-colors" title="Refresh">
+          <button onClick={fetchWorkOrders} className="p-2 text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-sm transition-colors" title="Refresh">
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button 
+          <button
             onClick={() => { setSelectedWO(null); setIsModalOpen(true); }}
             className="flex items-center gap-2 px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-xl shadow-lg shadow-amber-500/20 transition-all text-xs"
           >
@@ -161,9 +161,8 @@ export default function ProductionPage() {
           </div>
         </div>
 
-        <div className={`p-5 rounded-2xl border shadow-sm flex items-center justify-between ${
-          overdueCount > 0 ? 'bg-red-50/80 border-red-200 text-red-900' : 'bg-white border-slate-200 text-slate-900'
-        }`}>
+        <div className={`p-5 rounded-2xl border shadow-sm flex items-center justify-between ${overdueCount > 0 ? 'bg-red-50/80 border-red-200 text-red-900' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider opacity-80">Delayed / Overdue</p>
             <h3 className="text-3xl font-bold mt-1 flex items-center gap-2">
@@ -195,10 +194,9 @@ export default function ProductionPage() {
             <div key={status} className="bg-slate-100/80 rounded-2xl p-4 min-h-[550px] flex flex-col">
               <div className="flex items-center justify-between mb-4 px-1">
                 <h3 className="font-bold text-slate-700 tracking-wide uppercase text-sm flex items-center gap-2">
-                  <span className={`w-2.5 h-2.5 rounded-full ${
-                    status === 'PLANNED' ? 'bg-indigo-500' :
+                  <span className={`w-2.5 h-2.5 rounded-full ${status === 'PLANNED' ? 'bg-indigo-500' :
                     status === 'IN_PROGRESS' ? 'bg-amber-500' : 'bg-emerald-500'
-                  }`} />
+                    }`} />
                   {status.replace('_', ' ')}
                 </h3>
                 <span className="text-xs font-bold bg-white text-slate-600 px-2.5 py-1 rounded-full border border-slate-200">
@@ -212,13 +210,12 @@ export default function ProductionPage() {
                   const orderId = wo._id || wo.woNumber;
 
                   return (
-                    <div 
-                      key={orderId} 
-                      className={`bg-white p-5 rounded-2xl shadow-sm border transition-all hover:shadow-md ${
-                        overdue 
-                          ? 'border-red-400 ring-2 ring-red-400/20 bg-red-50/20' 
-                          : 'border-slate-200'
-                      }`}
+                    <div
+                      key={orderId}
+                      className={`bg-white p-5 rounded-2xl shadow-sm border transition-all hover:shadow-md ${overdue
+                        ? 'border-red-400 ring-2 ring-red-400/20 bg-red-50/20'
+                        : 'border-slate-200'
+                        }`}
                     >
                       {/* Top Badges & Action Buttons */}
                       <div className="flex justify-between items-start gap-2 mb-3">
@@ -226,13 +223,12 @@ export default function ProductionPage() {
                           <Link href={`/dashboard/production/${wo._id}`} className="text-xs font-bold font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700 hover:text-amber-600 hover:underline">
                             {wo.woNumber}
                           </Link>
-                          
+
                           {/* Priority Pill */}
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md uppercase tracking-tight ${
-                            wo.priority === 'CRITICAL' ? 'bg-red-500 text-white' :
+                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md uppercase tracking-tight ${wo.priority === 'CRITICAL' ? 'bg-red-500 text-white' :
                             wo.priority === 'HIGH' ? 'bg-amber-500 text-slate-900 font-bold' :
-                            wo.priority === 'MEDIUM' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'
-                          }`}>
+                              wo.priority === 'MEDIUM' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'
+                            }`}>
                             {wo.priority || 'MEDIUM'}
                           </span>
 
@@ -263,8 +259,8 @@ export default function ProductionPage() {
                         <div className="flex flex-wrap items-center gap-1">
                           {wo._id && !String(wo._id).startsWith('wo-') && (<><JobCardButton workOrderId={wo._id} /><LineageDrawer type="WORK_ORDER" id={wo._id} label="Chain" /><AttachmentDrawer entityType="WORK_ORDER" entityId={wo._id} label="Files" /></>)}
                           {status === 'PLANNED' && (
-                            <button 
-                              onClick={() => handleStatusUpdate(orderId, 'IN_PROGRESS')} 
+                            <button
+                              onClick={() => handleStatusUpdate(orderId, 'IN_PROGRESS')}
                               title="Start Work Order (Move to In Progress)"
                               className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors flex items-center gap-1 font-bold text-xs"
                             >
@@ -275,8 +271,8 @@ export default function ProductionPage() {
                           {status === 'IN_PROGRESS' && (
                             <>
                               {/* Option to change from IN_PROGRESS back to PLANNED */}
-                              <button 
-                                onClick={() => handleStatusUpdate(orderId, 'PLANNED')} 
+                              <button
+                                onClick={() => handleStatusUpdate(orderId, 'PLANNED')}
                                 title="Revert to Planned"
                                 className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-bold"
                               >
@@ -285,7 +281,7 @@ export default function ProductionPage() {
 
                               {/* QC Gated Completion Button */}
                               {wo.qcStatus === 'FAILED' ? (
-                                <button 
+                                <button
                                   onClick={() => setQcBlockModal({
                                     isOpen: true,
                                     error: wo.qcNotes || `QC Hard Gate Blocked: Work Order ${wo.woNumber} has FAILED Quality Check(s). Production cannot close this order until defects are resolved.`,
@@ -299,7 +295,7 @@ export default function ProductionPage() {
                                   <Lock className="w-4 h-4 text-rose-600" />
                                 </button>
                               ) : wo.qcStatus === 'PENDING' ? (
-                                <button 
+                                <button
                                   onClick={() => setQcBlockModal({
                                     isOpen: true,
                                     error: wo.qcNotes || `QC Hard Gate Blocked: Work Order ${wo.woNumber} has mandatory Quality Checks that are still PENDING sign-off.`,
@@ -313,8 +309,8 @@ export default function ProductionPage() {
                                   <Clock className="w-4 h-4 text-amber-600" />
                                 </button>
                               ) : (
-                                <button 
-                                  onClick={() => handleStatusUpdate(orderId, 'COMPLETED')} 
+                                <button
+                                  onClick={() => handleStatusUpdate(orderId, 'COMPLETED')}
                                   title="Complete Work Order (QC Gate Clear)"
                                   className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
                                 >
@@ -325,8 +321,8 @@ export default function ProductionPage() {
                           )}
 
                           {status === 'COMPLETED' && (
-                            <button 
-                              onClick={() => handleStatusUpdate(orderId, 'IN_PROGRESS')} 
+                            <button
+                              onClick={() => handleStatusUpdate(orderId, 'IN_PROGRESS')}
                               title="Reopen to In Progress"
                               className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                             >
@@ -382,9 +378,9 @@ export default function ProductionPage() {
         })}
       </div>
 
-      <WorkOrderModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
+      <WorkOrderModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
         onSuccess={fetchWorkOrders}
         workOrder={selectedWO}
       />
@@ -409,7 +405,7 @@ export default function ProductionPage() {
                   <h3 className="text-xl font-bold mt-1">Production Closure Blocked</h3>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setQcBlockModal({ isOpen: false, error: '' })}
                 className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
               >
@@ -425,50 +421,50 @@ export default function ProductionPage() {
               </div>
 
               {qcBlockModal.reason !== 'OUTPUTS_NOT_RECORDED' && <>
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Enforcement Policy:</h4>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1.5">
-                  <p className="flex items-center gap-2 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                    Work orders cannot transition to <strong>COMPLETED</strong> while QC inspections are failed or unverified.
-                  </p>
-                  <p className="flex items-center gap-2 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                    Quality Inspector clearance and non-conformance disposition are mandatory prior to stock intake.
-                  </p>
-                </div>
-              </div>
-
-              {/* Quality Inspector / Admin Override Panel */}
-              {['ADMIN', 'QUALITY_INSPECTOR'].includes(userRole) && (
-                <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-900 uppercase flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-amber-700" /> Authorized Override ({userRole})
-                    </span>
-                    <span className="text-[11px] bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded font-bold">
-                      Audit Logged
-                    </span>
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Enforcement Policy:</h4>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1.5">
+                    <p className="flex items-center gap-2 font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      Work orders cannot transition to <strong>COMPLETED</strong> while QC inspections are failed or unverified.
+                    </p>
+                    <p className="flex items-center gap-2 font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      Quality Inspector clearance and non-conformance disposition are mandatory prior to stock intake.
+                    </p>
                   </div>
-                  <input
-                    type="text"
-                    value={overrideReason}
-                    onChange={(e) => setOverrideReason(e.target.value)}
-                    placeholder="Enter formal justification for gate override..."
-                    className="w-full text-xs px-3 py-2 bg-white border border-amber-300 rounded-xl outline-none focus:border-amber-500 text-slate-800"
-                  />
-                  <button
-                    onClick={() => {
-                      if (qcBlockModal.id) {
-                        handleStatusUpdate(qcBlockModal.id, 'COMPLETED', true);
-                      }
-                    }}
-                    className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs transition-colors shadow-sm"
-                  >
-                    Authorize QC Gate Override & Complete Work Order
-                  </button>
                 </div>
-              )}
+
+                {/* Quality Inspector / Admin Override Panel */}
+                {['ADMIN', 'QUALITY_INSPECTOR'].includes(userRole) && (
+                  <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-amber-900 uppercase flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-amber-700" /> Authorized Override ({userRole})
+                      </span>
+                      <span className="text-[11px] bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded font-bold">
+                        Audit Logged
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="Enter formal justification for gate override..."
+                      className="w-full text-xs px-3 py-2 bg-white border border-amber-300 rounded-xl outline-none focus:border-amber-500 text-slate-800"
+                    />
+                    <button
+                      onClick={() => {
+                        if (qcBlockModal.id) {
+                          handleStatusUpdate(qcBlockModal.id, 'COMPLETED', true);
+                        }
+                      }}
+                      className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs transition-colors shadow-sm"
+                    >
+                      Authorize QC Gate Override & Complete Work Order
+                    </button>
+                  </div>
+                )}
               </>}
             </div>
 

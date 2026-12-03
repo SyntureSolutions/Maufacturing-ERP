@@ -88,9 +88,9 @@ export default function MaterialObjectPage() {
       <Section title={`Stock by Batch (${fmtQty(total)} ${p.uom || ''} in ${inStock.length} batch${inStock.length === 1 ? '' : 'es'})`} open={open.stock} onToggle={() => setOpen({ ...open, stock: !open.stock })}>
         {inStock.length
           ? <div className="table-wrap !shadow-none"><table className="text-left text-sm">
-              <thead><tr><th>Batch</th><th>Storage</th><th>QC</th><th>Expiry</th><th className="text-right">On Hand</th><th className="text-right">Reserved</th><th className="text-right">Free</th></tr></thead>
-              <tbody>{inStock.map(b => <tr key={b._id}><td className="num">{b.batchNumber}</td><td>{b.store || b.location || '—'}</td><td>{String(b.qualityStatus || '').replace(/_/g, ' ')}</td><td className="num">{fmtDay(b.expiryDate)}</td><td className="text-right num">{fmtQty(b.currentQuantity)}</td><td className="text-right num">{fmtQty(b.allocatedQuantity)}</td><td className="text-right num">{fmtQty((b.currentQuantity || 0) - (b.allocatedQuantity || 0))}</td></tr>)}
-                <tr><td className="font-semibold" colSpan={4}>Total</td><td className="text-right num font-semibold">{fmtQty(total)}</td><td className="text-right num font-semibold">{fmtQty(reserved)}</td><td className="text-right num font-semibold">{fmtQty(total - reserved)}</td></tr></tbody></table></div>
+            <thead><tr><th>Batch</th><th>Storage</th><th>QC</th><th>Expiry</th><th className="text-right">On Hand</th><th className="text-right">Reserved</th><th className="text-right">Free</th></tr></thead>
+            <tbody>{inStock.map(b => <tr key={b._id}><td className="num">{b.batchNumber}</td><td>{b.store || b.location || '—'}</td><td>{String(b.qualityStatus || '').replace(/_/g, ' ')}</td><td className="num">{fmtDay(b.expiryDate)}</td><td className="text-right num">{fmtQty(b.currentQuantity)}</td><td className="text-right num">{fmtQty(b.allocatedQuantity)}</td><td className="text-right num">{fmtQty((b.currentQuantity || 0) - (b.allocatedQuantity || 0))}</td></tr>)}
+              <tr><td className="font-semibold" colSpan={4}>Total</td><td className="text-right num font-semibold">{fmtQty(total)}</td><td className="text-right num font-semibold">{fmtQty(reserved)}</td><td className="text-right num font-semibold">{fmtQty(total - reserved)}</td></tr></tbody></table></div>
           : <p className="px-4 py-3 text-sm text-[var(--erp-muted)]">No stock of this material.</p>}
       </Section>
 
