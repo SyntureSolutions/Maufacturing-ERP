@@ -92,16 +92,38 @@ export default function BomScreen() {
 
   const refresh = async (id = doc?._id) => { await loadList(); if (id) await open(id, qty); };
 
-  const act = async (action: 'activate' | 'new-version' | 'delete') => {
-    if (!doc) return;
-    if (action === 'delete' && !(await msg.confirm(`Delete draft version ${doc.version} of ${doc.product?.sku}?`))) return;
+  const confirmDeleteMessage = (target: any) => {
+    const sku = doc?.product?.sku || 'this item';
+    if (target.status === 'ACTIVE' || target.isDefault) {
+      return `Delete active BOM ${ver(target.version)} of ${sku}? This item will have no active default BOM until another version is activated.`;
+    }
+    if (target.status === 'PENDING_APPROVAL') {
+      return `Delete BOM ${ver(target.version)} of ${sku} and cancel its pending approval request?`;
+    }
+    const kind = STATUS[target.status]?.[0]?.toLowerCase() || '';
+    return `Delete ${kind ? `${kind} ` : ''}BOM ${ver(target.version)} of ${sku}?`;
+  };
+
+  const act = async (action: 'activate' | 'new-version' | 'delete', target: any = doc) => {
+    if (!doc || !target) return;
+    if (action === 'delete' && !(await msg.confirm(confirmDeleteMessage(target)))) return;
     setBusy(true);
     try {
-      const r = action === 'delete' ? await call(`/api/production/bom/${doc._id}`, 'DELETE') : await call(`/api/production/bom/${doc._id}`, 'PATCH', { action });
+      const r = action === 'delete' ? await call(`/api/production/bom/${target._id}`, 'DELETE') : await call(`/api/production/bom/${doc._id}`, 'PATCH', { action });
       if (!r.ok) { msg.error(r.data.error || 'That did not work.'); return; }
       if (action === 'activate') { msg.info(r.status === 202 ? `Version ${doc.version} was sent for approval (${(r.data.request?.levels || []).join(' → ')}). The current version stays in use until it is approved.` : `Version ${doc.version} is now the default BOM of ${doc.product?.sku}.`); await refresh(); }
       if (action === 'new-version') { await loadList(); await open(r.data._id); msg.info(`Draft version ${r.data.version} made from version ${doc.version}. Edit it, then activate it.`); }
-      if (action === 'delete') { const list = await loadList(); const next = list.find(b => idOf(b.product) === idOf(doc.product)) || list[0]; if (next) await open(next._id); else { setDoc(null); setView(null); } }
+      if (action === 'delete') {
+        const list = await loadList();
+        if (target._id !== doc._id) {
+          await open(doc._id, qty);
+        } else {
+          const next = list.find(b => idOf(b.product) === idOf(doc.product)) || list[0];
+          if (next) await open(next._id);
+          else { setDoc(null); setView(null); setListing(true); router.replace('/dashboard/masters/bom?view=list', { scroll: false }); }
+        }
+        msg.info(`BOM ${ver(target.version)} deleted.`);
+      }
     } finally { setBusy(false); }
   };
 
@@ -120,7 +142,7 @@ export default function BomScreen() {
   } : {
     mode: 'view',
     position: pos >= 0 ? `${pos + 1} of ${heads.length}` : heads.length ? `${heads.length} items` : '',
-    deleteLabel: 'Delete draft',
+    deleteLabel: 'Delete BOM',
     actions: {
       first: idle && pos > 0 && (() => go(0)),
       prev: idle && pos > 0 && (() => go(pos - 1)),
@@ -130,7 +152,7 @@ export default function BomScreen() {
       new: idle && canEdit && (() => setModal({})),
       edit: idle && canEdit && doc?.status === 'DRAFT' && (() => setModal({ bom: doc })),
       copy: idle && canEdit && !!doc && doc.status !== 'DRAFT' && (() => act('new-version')),
-      delete: idle && canEdit && doc?.status === 'DRAFT' && (() => act('delete')),
+      delete: idle && canEdit && !!doc && (() => act('delete')),
       preview: !!doc && (() => setPdf(pdfReq())),
       print: !!doc && (() => setPdf(pdfReq(true))),
       list: idle && (() => { setListing(true); router.replace('/dashboard/masters/bom?view=list', { scroll: false }); }),
@@ -219,6 +241,7 @@ export default function BomScreen() {
           <button className="px-btn px-btn--primary" onClick={() => act('activate')} disabled={busy}>Activate</button>
         </>}
         {canEdit && doc.status !== 'DRAFT' && <button className="px-btn" onClick={() => act('new-version')} disabled={busy}>New version</button>}
+        {canEdit && <button className="px-btn" style={{ color: '#b91c1c', borderColor: '#fecaca' }} onClick={() => act('delete')} disabled={busy}>Delete BOM</button>}
         <Link className="px-btn" href={`/dashboard/masters/items?id=${idOf(doc.product)}`}>Item master</Link>
       </div>
 
@@ -304,7 +327,7 @@ export default function BomScreen() {
           ) : <div className="px-empty">{doc.product?.sku} is not used in any other bill of materials.</div>
         )}
 
-        {tab === 'Versions' && <Versions versions={versions} pair={compare} setPair={setCompare} open={open} uom={uom} />}
+        {tab === 'Versions' && <Versions versions={versions} pair={compare} setPair={setCompare} open={open} uom={uom} canEdit={canEdit} busy={busy} onDelete={v => act('delete', v)} />}
       </div>
 
       <BOMModal isOpen={!!modal} bom={modal?.bom} onClose={() => setModal(null)} onSuccess={async () => {
@@ -376,7 +399,7 @@ function TreeTable({ root }: { root: any }) {
 }
 
 /** All versions, and two of them side by side: per ONE unit of the item, so versions with different base quantities compare fairly. */
-function Versions({ versions, pair, setPair, open, uom }: { versions: any[]; pair: [string, string]; setPair: (p: [string, string]) => void; open: (id: string) => void; uom: string }) {
+function Versions({ versions, pair, setPair, open, uom, canEdit, busy, onDelete }: { versions: any[]; pair: [string, string]; setPair: (p: [string, string]) => void; open: (id: string) => void; uom: string; canEdit: boolean; busy: boolean; onDelete: (v: any) => void }) {
   const a = versions.find(v => v._id === pair[0]), b = versions.find(v => v._id === pair[1]);
   const lines = (v: any) => new Map<string, any>([
     ...(v?.components || []).map((c: any) => [`C:${idOf(c.product)}`, { kind: 'Component', p: c.product, q: perOne(v, c), w: c.wastagePercentage || 0 }] as [string, any]),
@@ -392,12 +415,13 @@ function Versions({ versions, pair, setPair, open, uom }: { versions: any[]; pai
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div className="px-table-wrap"><table className="px-table">
-        <thead><tr><th>Version</th><th>Status</th><th className="num">Makes</th><th className="num">Components</th><th>Created</th><th>Activated</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Version</th><th>Status</th><th className="num">Makes</th><th className="num">Components</th><th>Created</th><th>Activated</th><th>Notes</th>{canEdit && <th className="ctr">Action</th>}</tr></thead>
         <tbody>{versions.map(v => (
           <tr key={v._id} className="is-link" onClick={() => open(v._id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') open(v._id); }}>
             <td><b>{ver(v.version)}</b>{v.isDefault && <> <Pill tone="info">Default</Pill></>}</td><td><Pill tone={STATUS[v.status]?.[1]}>{STATUS[v.status]?.[0]}</Pill></td>
             <td className="num">{q3(v.baseQuantity || 1)} {uom}</td><td className="num">{v.components?.length || 0}</td>
             <td>{fmtDate(v.createdAt)}{v.createdBy ? ` · ${v.createdBy}` : ''}</td><td>{v.activatedAt ? `${fmtDate(v.activatedAt)} · ${v.activatedBy || ''}` : ''}</td><td className="px-muted">{v.notes}</td>
+            {canEdit && <td className="ctr" onClick={e => e.stopPropagation()}><button className="px-btn" style={{ height: 26, padding: '0 10px', fontSize: 12, color: '#b91c1c', borderColor: '#fecaca' }} onClick={() => onDelete(v)} disabled={busy}>Delete</button></td>}
           </tr>))}</tbody>
       </table></div>
 

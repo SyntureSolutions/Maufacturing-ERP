@@ -71,7 +71,6 @@ describe('BOM lifecycle', () => {
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ status: 'ACTIVE', isDefault: true, activatedBy: 'Test Admin' });
     expect((await patch(d.v1, { notes: 'changed' })).status).toBe(409);
-    expect((await call(r.one.DELETE, 'DELETE', undefined, { id: d.v1 })).status).toBe(409);
   });
 
   it('scales by base quantity and purchase units for the requisition and MRP', async () => {
@@ -166,11 +165,24 @@ describe('BOM lifecycle', () => {
     await call(r.rules.PUT, 'PUT', { module: 'BOM_ACTIVATION', rules: [] });
   });
 
-  it('lists only real BOMs and deletes drafts nobody uses', async () => {
+  it('lists only real BOMs and deletes any unused version (while keeping versions used by a work order)', async () => {
     const all = (await call(r.list.GET, 'GET')).json;
     expect(all.every((b: any) => mongoose.isValidObjectId(b._id))).toBe(true);
     const draft = all.find((b: any) => b.status === 'DRAFT');
     expect((await call(r.one.DELETE, 'DELETE', undefined, { id: draft._id })).json.deleted).toBe(true);
+
+    // obsolete version can be deleted if no work order uses it
+    const obsolete = all.find((b: any) => b.status === 'OBSOLETE');
+    expect((await call(r.one.DELETE, 'DELETE', undefined, { id: obsolete._id })).json.deleted).toBe(true);
+
+    // active version used by a work order cannot be deleted
+    const active = all.find((b: any) => b.status === 'ACTIVE' && String(b.product?._id) === id(d.masala));
+    const wo = await call(r.wo.POST, 'POST', { product: id(d.masala), bom: active._id, quantity: 10 });
+    expect(wo.status).toBe(201);
+    expect((await call(r.one.DELETE, 'DELETE', undefined, { id: active._id })).status).toBe(409);
+    await m.WorkOrder.deleteMany({});
+    expect((await call(r.one.DELETE, 'DELETE', undefined, { id: active._id })).json.deleted).toBe(true);
+
     expect((await call(r.list.GET, 'GET', undefined, undefined, `?product=${id(d.premix)}`)).json.every((b: any) => b.product.sku === 'SF-PREMIX')).toBe(true);
   });
 });
