@@ -76,7 +76,7 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
      - Save and click **Activate**.
 
 ### 6. Vendors & Customers
-1. **Vendors:** **Masters → Vendors** (`/dashboard/suppliers`) → **New Vendor**:
+1. **Vendors:** **Masters → Vendors** (`/dashboard/vendors`) → **New Vendor**:
    - **Code:** `SUP-001` | **Name:** `Bharat Alloy & Components Ltd` | **GSTIN:** `27AABCB5678G1Z2` *(Maharashtra `27`)* | **City:** `Pune` | **Email:** `sales@bharatalloy.example`
 2. **Customers:** **Masters → Customers** (`/dashboard/dispatch?tab=CUSTOMERS`) → **New customer**:
    - **Code:** `CUST-001` | **Name:** `Metro Cycles Retail Pvt Ltd` | **GSTIN:** `27AABCM9012H1Z8` *(Maharashtra `27`)* | **City:** `Mumbai` | **Credit Limit:** `500000` | **Payment Terms:** `NET 30`

@@ -11,7 +11,7 @@
     - [x] Create API Route `/api/suppliers`
     - [x] Create API Route `/api/purchase`
     - [x] Create API Route `/api/inventory/batches`
-    - [x] Create `app/(dashboard)/dashboard/suppliers/page.tsx`
+    - [x] Create `app/(dashboard)/dashboard/vendors/page.tsx`
     - [x] Create `app/(dashboard)/dashboard/purchase/page.tsx`
     - [x] Create `components/modals/PurchaseOrderModal.tsx`
 - [x] **Verification**

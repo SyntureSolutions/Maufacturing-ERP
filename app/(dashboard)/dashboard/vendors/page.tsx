@@ -3,14 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { TableShimmer } from '@/components/workspace/Shimmer';
 import Link from 'next/link';
-import { 
-  Building, 
-  Search, 
-  Plus, 
-  MoreVertical, 
-  Edit2, 
-  Trash2, 
-  Mail, 
+import {
+  Building,
+  Search,
+  Plus,
+  MoreVertical,
+  Edit2,
+  Trash2,
+  Mail,
   Phone,
   RefreshCcw,
   Loader2,
@@ -53,7 +53,7 @@ export default function SuppliersPage() {
           const { user } = await sessionRes.json();
           setUserRole(user?.role || 'VIEWER');
         }
-      } catch (e) {}
+      } catch (e) { }
       fetchSuppliers();
     };
     init();
@@ -73,7 +73,7 @@ export default function SuppliersPage() {
 
   const handleDeleteSupplier = async (id: string) => {
     if (!confirm('Are you sure you want to delete this supplier?')) return;
-    
+
     try {
       const res = await fetch(`/api/suppliers/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -86,7 +86,7 @@ export default function SuppliersPage() {
     }
   };
 
-  const filteredSuppliers = suppliers.filter(s => 
+  const filteredSuppliers = suppliers.filter(s =>
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     s.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (s.contactPerson && s.contactPerson.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -100,19 +100,19 @@ export default function SuppliersPage() {
           <p className="text-slate-500 mt-1">Manage your procurement sources and contacts.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button 
+          <button
             onClick={fetchSuppliers}
             className="p-3 text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all shadow-sm"
           >
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
           {canEdit && (
-            <button 
+            <button
               onClick={handleAddSupplier}
               className="flex items-center gap-2 px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-xl shadow-lg shadow-amber-500/20 transition-all font-bold"
             >
               <Plus className="w-5 h-5" />
-              Register Supplier
+              New Vendor
             </button>
           )}
         </div>
@@ -121,8 +121,8 @@ export default function SuppliersPage() {
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div className="relative group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-amber-500 transition-colors" />
-          <input 
-            type="text" 
+          <input
+            type="text"
             placeholder="Search by company name, contact person or code..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -146,7 +146,7 @@ export default function SuppliersPage() {
             filteredSuppliers.map((supplier) => (
               <div key={supplier._id} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-1 h-full bg-amber-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                
+
                 <div className="flex items-center justify-between mb-4">
                   <div className="p-3 bg-slate-50 text-slate-400 rounded-xl group-hover:bg-amber-50 group-hover:text-amber-600 transition-colors">
                     <Building className="w-6 h-6" />
@@ -165,7 +165,7 @@ export default function SuppliersPage() {
 
                 <div className="space-y-4">
                   <div>
-                    <h3 className="font-bold text-slate-800 line-clamp-1"><Link href={`/dashboard/suppliers/${supplier._id}`} className="hover:text-amber-600 hover:underline">{supplier.name}</Link></h3>
+                    <h3 className="font-bold text-slate-800 line-clamp-1"><Link href={`/dashboard/vendors/${supplier._id}`} className="hover:text-amber-600 hover:underline">{supplier.name}</Link></h3>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">{supplier.code}</span>
                       {supplier.gstin && (
@@ -175,7 +175,7 @@ export default function SuppliersPage() {
                       )}
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <div className="flex items-center gap-3 text-sm text-slate-600">
                       <Mail className="w-4 h-4 text-slate-400 shrink-0" />
@@ -202,12 +202,11 @@ export default function SuppliersPage() {
                   </div>
 
                   <div className="pt-3 border-t border-slate-50 flex items-center justify-between">
-                    <span className={`px-2 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-tight ${
-                      supplier.isActive ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-100 text-slate-400'
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-tight ${supplier.isActive ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-100 text-slate-400'
+                      }`}>
                       {supplier.isActive ? 'Active' : 'Inactive'}
                     </span>
-                    <button 
+                    <button
                       onClick={() => handleEditSupplier(supplier)}
                       className="text-[11px] font-bold text-amber-600 hover:text-amber-500 flex items-center gap-1 transition-colors"
                     >
@@ -226,9 +225,9 @@ export default function SuppliersPage() {
         </div>
       )}
 
-      <SupplierModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
+      <SupplierModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
         onSuccess={fetchSuppliers}
         supplier={selectedSupplier}
       />

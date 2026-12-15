@@ -12,7 +12,7 @@ export const MENU: MenuNode[] = [
   {
     label: 'Masters', children: [
       { label: 'Customers', href: '/dashboard/dispatch?tab=CUSTOMERS' },
-      { label: 'Vendors', href: '/dashboard/suppliers' },
+      { label: 'Vendors', href: '/dashboard/vendors' },
       { label: 'Items', href: '/dashboard/masters/items' },
       { label: 'Item List & Categories', href: '/dashboard/products' },
       { label: 'HSN / SAC Codes', href: '/dashboard/masters/hsn' },
@@ -172,7 +172,7 @@ export const DEFAULT_FAVOURITES = [
   { label: 'Sales Orders', href: '/dashboard/transactions/sales-order' },
   { label: 'Delivery Challans', href: '/dashboard/dispatch?tab=DC' },
   { label: 'Items', href: '/dashboard/masters/items' },
-  { label: 'Vendors', href: '/dashboard/suppliers' },
+  { label: 'Vendors', href: '/dashboard/vendors' },
   { label: 'Stock & Batches', href: '/dashboard/inventory' },
 ];
 

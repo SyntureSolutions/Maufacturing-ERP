@@ -41,7 +41,7 @@
 * **Verification:** Dual price fields saved. When creating a PO, price defaults to ₹320; in Quotations/Invoices, price defaults to ₹450.
 
 ### TC-MD-03: Supplier Master Setup
-* **Screen:** `/dashboard/suppliers` &bull; Click `+ Add Supplier`
+* **Screen:** `/dashboard/vendors` &bull; Click `+ Add Supplier`
 * **Input:**
   * Name: `National Agro Commodities Ltd`, Code: `SUP-001`
   * GSTIN: `27AAACN1234F1Z8`, PAN: `AAACN1234F`

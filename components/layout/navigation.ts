@@ -3,7 +3,7 @@ export const ROLE_ACCESS: Record<string, string[]> = {
   '/dashboard': ['ADMIN', 'MANAGER', 'STAFF', 'SALES', 'VIEWER', 'PRODUCTION_MANAGER', 'QUALITY_INSPECTOR', 'FINANCE_MANAGER', 'HR_MANAGER', 'SUPPLY_CHAIN_MANAGER'],
   '/dashboard/analytics': ['ADMIN', 'MANAGER', 'STAFF', 'SALES', 'VIEWER', 'PRODUCTION_MANAGER', 'QUALITY_INSPECTOR', 'FINANCE_MANAGER', 'HR_MANAGER', 'SUPPLY_CHAIN_MANAGER'],
   '/dashboard/products': ['ADMIN', 'MANAGER', 'STAFF', 'SALES', 'VIEWER', 'PRODUCTION_MANAGER', 'QUALITY_INSPECTOR', 'HR_MANAGER'],
-  '/dashboard/suppliers': ['ADMIN', 'MANAGER', 'VIEWER', 'SUPPLY_CHAIN_MANAGER'],
+  '/dashboard/vendors': ['ADMIN', 'MANAGER', 'VIEWER', 'SUPPLY_CHAIN_MANAGER'],
   '/dashboard/source-lists': ['ADMIN', 'MANAGER', 'SUPPLY_CHAIN_MANAGER', 'VIEWER'],
   '/dashboard/storage-locations': ['ADMIN', 'MANAGER', 'SUPPLY_CHAIN_MANAGER', 'STAFF', 'VIEWER'],
   '/dashboard/purchase': ['ADMIN', 'MANAGER', 'VIEWER', 'SUPPLY_CHAIN_MANAGER'],

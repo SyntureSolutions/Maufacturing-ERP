@@ -104,7 +104,7 @@ export default function WipPage() {
                 <div className="text-xs text-slate-500">awaiting final QC</div>
                 <div className="text-[11px] font-semibold">Received {wo.fgReceivedQty || 0} · Approved {wo.fgApprovedQty || 0} · Rejected {wo.fgScrapQty || 0}</div>
                 <button disabled={fgPending <= 0} className={`${btn} w-full btn-success disabled:opacity-30`} onClick={() => { setFg({ ...fg, approvedQty: String(fgPending), scrapQty: '0' }); setFgOpen(true); }}>FG QC sign-off</button>
-                {wo.fgQc?.certificateNo && <PdfButton url={pdfUrl.print('qc-certificate', wo._id)} title={`QC certificate ${wo.fgQc.certificateNo}`} label={`Certificate ${wo.fgQc.certificateNo}`} className={`${btn} w-full btn-secondary text-slate-700`} />}
+                {wo.fgQc?.certificateNo && <PdfButton url={pdfUrl.print('qc-certificate', wo._id)} title={`QC certificate ${wo.fgQc.certificateNo}`} label={`Certificate ${wo.fgQc.certificateNo}`} className={`${btn} w-full btn-secondary text-slate-700 !h-auto min-h-7 !whitespace-normal break-all py-1 text-center leading-tight`} />}
               </div>
             </div>
           )}
