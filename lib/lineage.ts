@@ -35,8 +35,8 @@ const STATUS_FIELD: Partial<Record<LineageType, string>> = { QUOTATION: 'stage' 
 // a page ending in ?id= is a document screen and opens the document itself
 const PAGE: Record<LineageType, string> = {
   ENQUIRY: '/dashboard/sales', QUOTATION: '/dashboard/transactions/quotation?id=', SALES_ORDER: '/dashboard/transactions/sales-order?id=', WORK_ORDER: '/dashboard/production', DELIVERY_CHALLAN: '/dashboard/dispatch',
-  INVOICE: '/dashboard/dispatch', RECEIPT: '/dashboard/vouchers', MRP_RUN: '/dashboard/mrp', PURCHASE_INDENT: '/dashboard/procurement', RFQ: '/dashboard/procurement',
-  PURCHASE_ORDER: '/dashboard/transactions/purchase-order?id=', GRN: '/dashboard/transactions/grn?id=', VENDOR_BILL: '/dashboard/vendor-bills', PAYMENT: '/dashboard/vouchers', BILL_OF_ENTRY: '/dashboard/bill-of-entry',
+  INVOICE: '/dashboard/dispatch', RECEIPT: '/dashboard/financial-accounting', MRP_RUN: '/dashboard/mrp', PURCHASE_INDENT: '/dashboard/procurement', RFQ: '/dashboard/procurement',
+  PURCHASE_ORDER: '/dashboard/transactions/purchase-order?id=', GRN: '/dashboard/transactions/grn?id=', VENDOR_BILL: '/dashboard/vendor-bills', PAYMENT: '/dashboard/financial-accounting', BILL_OF_ENTRY: '/dashboard/bill-of-entry',
 };
 const AMOUNT_FIELD: Partial<Record<LineageType, string>> = { SALES_ORDER: 'totalAmount', QUOTATION: 'totalAmount', PURCHASE_ORDER: 'totalAmount', INVOICE: 'totalAmount', VENDOR_BILL: 'totalAmount', RECEIPT: 'amount', PAYMENT: 'amount', BILL_OF_ENTRY: 'totalPaid' };
 

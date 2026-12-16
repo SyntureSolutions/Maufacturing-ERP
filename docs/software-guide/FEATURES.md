@@ -197,7 +197,7 @@ Features are grouped the way the sidebar groups them. For each module: **what it
 - **Fixed assets** (tag, category, cost, salvage, useful life, accumulated depreciation, status).
 - **Receivables** with aging buckets.
 
-### H2. Vouchers (`/dashboard/vouchers`)
+### H2. Vouchers (`/dashboard/financial-accounting`)
 - Types: **Debit note, Credit note, Bank payment, Bank receipt, Cash payment, Cash receipt, Petty cash, Expense, Journal, Contra**.
 - Auto-balanced debit/credit lines, party, linked invoice (settles it), cheque/UTR, GST and **TDS**, cost centre, attachment, reconciled flag.
 - Voucher types in the approval matrix: Expense, Payment (bank/cash payments) and Credit note.

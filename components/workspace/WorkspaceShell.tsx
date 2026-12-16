@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronDown, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Mail, Search, FilePlus2, Pencil, Save, Undo2, Ban, Copy,
-  FileText, Printer, CircleHelp, Calculator as CalcIcon, LogOut, UserRoundCog, Star, Plus, PanelLeftClose, PanelLeftOpen, ListFilter, List,
+  FileText, Printer, Calculator as CalcIcon, LogOut, UserRoundCog, Star, Plus, PanelLeftClose, PanelLeftOpen, ListFilter, List,
 } from 'lucide-react';
 import { menuFor, leafFor, DEFAULT_FAVOURITES, type MenuNode } from '@/components/workspace/menu';
 import { canOpen, screenOf } from '@/components/layout/navigation';
@@ -120,7 +120,6 @@ function AppBar({ menu, currentModule, currentHref, company, user, onCalc, onSig
           <button className="px-drop__item" onClick={onSignOut}><LogOut className="h-4 w-4" />Sign out</button>
         </div>)}
       <div className="px-appbar__right">
-        <span className="px-chip" title="Company">{company}</span>
         <span className="px-chip" title="Financial year">{financialYear()}</span>
         <button className="px-iconbtn" onClick={onCalc} title="Calculator" aria-label="Calculator"><CalcIcon /></button>
         <button className="px-avatar" onClick={() => setOpen(o => (o === '__user' ? null : '__user'))} title={name} aria-label="User menu">{initials || 'U'}</button>
@@ -130,13 +129,63 @@ function AppBar({ menu, currentModule, currentHref, company, user, onCalc, onSig
 }
 
 function ModuleDrop({ node, left, currentHref, onGo }: { node?: MenuNode; left: number; currentHref?: string; onGo: (href: string) => void }) {
+  const [sub, setSub] = useState<{ node: MenuNode; top: number } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setSub(null); }, [node?.label]);
+
   if (!node?.children) return null;
-  const item = (it: MenuNode, i: number) => it.sep
-    ? <div key={`s${i}`} className="px-drop__sep" />
-    : it.children
-      ? <div key={it.label}><div className="px-drop__head">{it.label}</div>{it.children.map(item)}</div>
-      : <button key={`${it.href}|${it.label}`} className={`px-drop__item ${it.href === currentHref ? 'is-current' : ''}`} onClick={() => it.href && onGo(it.href)}>{it.label}</button>;
-  return <div className="px-drop" style={{ left }} role="menu" aria-label={node.label}>{node.children.map(item)}</div>;
+
+  const openSub = (it: MenuNode, el: HTMLElement) => {
+    const wrapTop = wrapRef.current?.getBoundingClientRect().top ?? 0;
+    const itemTop = el.getBoundingClientRect().top;
+    setSub({ node: it, top: Math.max(0, Math.round(itemTop - wrapTop - 6)) });
+  };
+
+  const item = (it: MenuNode, i: number) => {
+    if (it.sep) return <div key={`s${i}`} className="px-drop__sep" />;
+    if (it.children && it.href) {
+      const hasCurrentChild = it.children.some(c => c.href === currentHref);
+      const isOpen = sub?.node.label === it.label;
+      return (
+        <button key={`${it.href}|${it.label}`}
+          className={`px-drop__item px-drop__item--sub ${it.href === currentHref || hasCurrentChild ? 'is-current' : ''} ${isOpen ? 'is-open' : ''}`}
+          aria-haspopup="menu"
+          aria-expanded={isOpen}
+          onMouseEnter={e => openSub(it, e.currentTarget)}
+          onFocus={e => openSub(it, e.currentTarget)}
+          onClick={() => onGo(it.href!)}>
+          <span>{it.label}</span><ChevronRight />
+        </button>
+      );
+    }
+    if (it.children) return <div key={it.label}><div className="px-drop__head">{it.label}</div>{it.children.map(item)}</div>;
+    return (
+      <button key={`${it.href}|${it.label}`}
+        className={`px-drop__item ${it.href === currentHref ? 'is-current' : ''}`}
+        onMouseEnter={() => setSub(null)}
+        onClick={() => it.href && onGo(it.href)}>
+        {it.label}
+      </button>
+    );
+  };
+
+  return (
+    <div ref={wrapRef} className="px-drop-wrap" style={{ left }} onMouseLeave={() => setSub(null)}>
+      <div className="px-drop" role="menu" aria-label={node.label}>{node.children.map(item)}</div>
+      {sub?.node.children && (
+        <div className="px-drop px-drop--sub" style={{ marginTop: sub.top }} role="menu" aria-label={sub.node.label}>
+          {sub.node.children.map((c, i) => (
+            <button key={`${c.href}|${c.label}|${i}`}
+              className={`px-drop__item ${c.href === currentHref ? 'is-current' : ''}`}
+              onClick={() => c.href && onGo(c.href)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ---------- Command bar (only while a document screen is open) ----------

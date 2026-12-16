@@ -3,6 +3,7 @@
 import { PageHeader, Alert } from '@/components/ui';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { NOTE_REASONS } from '@/lib/gstNote';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
 
@@ -23,13 +24,21 @@ const TYPES = [
 ] as const;
 type VType = (typeof TYPES)[number][0];
 
-const blank = () => ({ date: new Date().toISOString().slice(0, 10), amount: '', partyType: 'SUPPLIER', partyId: '', counterAccount: '', refInvoiceId: '', narration: '', chequeNo: '', utr: '',
+const blank = () => ({
+  date: new Date().toISOString().slice(0, 10), amount: '', partyType: 'SUPPLIER', partyId: '', counterAccount: '', refInvoiceId: '', narration: '', chequeNo: '', utr: '',
   taxableAmount: '', gstPercent: '18', tdsPercent: '0', expensePayment: 'CREDIT', costCenter: '', pettyKind: 'EXPENSE', mode: 'BANK', from: 'BANK', to: 'CASH', category: '', attachmentUrl: '',
-  noteReason: '', rdQty: '', rdBilled: '', rdActual: '', partyNoteNo: '', partyNoteDate: '', itcDate: '' });
+  noteReason: '', rdQty: '', rdBilled: '', rdActual: '', partyNoteNo: '', partyNoteDate: '', itcDate: ''
+});
+
+const defaultPartyType = (k: VType) => (k === 'CREDIT_NOTE' || k.endsWith('RECEIPT') ? 'CUSTOMER' : 'SUPPLIER');
+const resolveType = (raw: string | null): VType => (raw && TYPES.some(([k]) => k === raw) ? (raw as VType) : 'BANK_PAYMENT');
 
 export default function VouchersPage() {
-  const [type, setType] = useState<VType>('BANK_PAYMENT');
-  const [f, setF] = useState<any>(blank());
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [type, setType] = useState<VType>(() => resolveType(tabParam));
+  const [f, setF] = useState<any>(() => ({ ...blank(), partyType: defaultPartyType(resolveType(tabParam)) }));
   const [jLines, setJLines] = useState([{ accountCode: '', debit: '', credit: '' }, { accountCode: '', debit: '', credit: '' }]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
@@ -45,6 +54,11 @@ export default function VouchersPage() {
     setAccounts(a); setCustomers(c); setSuppliers(s); setInvoices(i); setVouchers(v); setBills(b);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const next = resolveType(tabParam);
+    setType(next);
+    setF({ ...blank(), partyType: defaultPartyType(next) });
+  }, [tabParam]);
 
   const isNote = type === 'DEBIT_NOTE' || type === 'CREDIT_NOTE';
   const isMoney = ['BANK_PAYMENT', 'BANK_RECEIPT', 'CASH_PAYMENT', 'CASH_RECEIPT'].includes(type);
@@ -78,8 +92,8 @@ export default function VouchersPage() {
 
   return (
     <div className="ui-page">
-      <PageHeader title="Accounting Vouchers" subtitle="Every voucher posts a balanced double-entry journal and respects period locks." />
-      <div className="flex flex-wrap gap-2">{TYPES.map(([k, l]) => <button key={k} onClick={() => { setType(k); setF({ ...blank(), partyType: k === 'CREDIT_NOTE' ? 'CUSTOMER' : k.endsWith('RECEIPT') ? 'CUSTOMER' : 'SUPPLIER' }); }} className={`${type === k ? 'tab tab-active' : 'tab'}`}>{l}</button>)}</div>
+      <PageHeader title="Financial Accounting" subtitle="Every voucher posts a balanced double-entry journal and respects period locks." />
+      <div className="flex flex-wrap gap-2">{TYPES.map(([k, l]) => <button key={k} onClick={() => { setType(k); setF({ ...blank(), partyType: defaultPartyType(k) }); router.replace(`/dashboard/financial-accounting?tab=${k}`, { scroll: false }); }} className={`${type === k ? 'tab tab-active' : 'tab'}`}>{l}</button>)}</div>
       {msg && <Alert ok={msg.ok}>{msg.text}</Alert>}
       {type === 'PETTY_CASH' && <div className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">Petty cash balance: {inr(pettyBalance)}</div>}
 

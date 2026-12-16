@@ -127,7 +127,7 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
 3. **Put-Away:**
    - Click **`Put away`** in the **Location** column for each line and assign **`W1` / `Z1` / `R1` / `B1`**.
    - *Verify:* Go to **Inventory → Stock by Item** (`/dashboard/inventory/items`) → all 3 raw/packing items now show **`AVAILABLE: 20` (`In stock`)**!
-4. *(Optional Accounting)* Book the **Vendor Bill** under **Purchase → Vendor Bills** (`/dashboard/vendor-bills`) and pay it under **Accounts → Vouchers** (`/dashboard/vouchers` → `BANK_PAYMENT`).
+4. *(Optional Accounting)* Book the **Vendor Bill** under **Purchase → Vendor Bills** (`/dashboard/vendor-bills`) and pay it under **Accounts → Vouchers** (`/dashboard/financial-accounting` → `BANK_PAYMENT`).
 
 ---
 
@@ -158,7 +158,7 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
 ---
 
 ### Step 6: Customer Receipt, Accounting Reports & Live Analytics
-1. **Customer Payment Receipt:** **Accounts → Vouchers** (`/dashboard/vouchers`)
+1. **Customer Payment Receipt:** **Accounts → Vouchers** (`/dashboard/financial-accounting`)
    - Create a **Bank Receipt** (`BANK_RECEIPT`) for Customer `Metro Cycles Retail Pvt Ltd` against the Tax Invoice amount (`₹2,07,200` including 12% GST).
    - *Result:* Tax Invoice status updates to **`PAID`**.
 2. **Verify Financial Reports:**

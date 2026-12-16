@@ -111,7 +111,7 @@ flowchart LR
 
 | Category | PDF Flow Item | Top Menu Navigation | Direct Route / Tab |
 | :--- | :--- | :--- | :--- |
-| **Vouchers** | **Debit Note, Credit Note, Bank Payment, Bank Receipt, Cash Payment, Cash Receipt, Petty Cash, Expense Purchase, Journal Voucher, Contra Entry** | **Accounts → Vouchers** | `/dashboard/vouchers` |
+| **Vouchers** | **Debit Note, Credit Note, Bank Payment, Bank Receipt, Cash Payment, Cash Receipt, Petty Cash, Expense Purchase, Journal Voucher, Contra Entry** | **Accounts → Vouchers** | `/dashboard/financial-accounting` |
 | **Vendor Payables** | **Vendor Payments & Payables** | **Accounts → Vendor Payments / Payables** | `/dashboard/vendor-bills?tab=PAYABLES` |
 | **Ledgers & Ageing** | **General Ledger** | **Accounts → Ledgers** | `/dashboard/finance?tab=GL_ACCOUNTS` |
 | **Receivables** | **Outstanding — Sundry Debtors** | **Accounts → Receivables Ageing** | `/dashboard/finance?tab=AR_AGING` |

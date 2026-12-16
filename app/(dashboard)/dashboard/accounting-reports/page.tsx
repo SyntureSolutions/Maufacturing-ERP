@@ -2,7 +2,8 @@
 
 import { PageHeader, Alert } from '@/components/ui';
 import { TableShimmer } from '@/components/workspace/Shimmer';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 const field = 'input input-auto';
 const btn = 'btn btn-sm';
@@ -26,10 +27,15 @@ function exportCsv(name: string, rows: (string | number)[][]) {
   a.download = `${name}.csv`; a.click();
 }
 
+const resolveRep = (raw: string | null): Rep => (raw && REPORTS.some(([k]) => k === raw) ? (raw as Rep) : 'trial');
+
 export default function AccountingReportsPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
   const today = new Date().toISOString().slice(0, 10);
   const fyStart = `${new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1}-04-01`;
-  const [rep, setRep] = useState<Rep>('trial');
+  const [rep, setRep] = useState<Rep>(() => resolveRep(tabParam));
   const [from, setFrom] = useState(fyStart);
   const [to, setTo] = useState(today);
   const [account, setAccount] = useState('1010');
@@ -39,6 +45,7 @@ export default function AccountingReportsPage() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => { api('/api/accounts').then(a => setAccounts(Array.isArray(a) ? a : [])).catch(() => {}); }, []);
+  useEffect(() => { setRep(resolveRep(tabParam)); }, [tabParam]);
 
   const load = useCallback(async () => {
     setError(''); setData(null);
@@ -70,7 +77,7 @@ export default function AccountingReportsPage() {
       <style>{`@media print { .no-print { display: none !important; } }`}</style>
       <div className="no-print space-y-4">
         <PageHeader title="Financial Reports" subtitle="Drill-down ledger, aging, trial balance, P&amp;L and balance sheet from posted journals." />
-        <div className="flex flex-wrap gap-2">{REPORTS.map(([k, l]) => <button key={k} onClick={() => setRep(k)} className={`${rep === k ? 'tab tab-active' : 'tab'}`}>{l}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{REPORTS.map(([k, l]) => <button key={k} onClick={() => { setRep(k); router.replace(`/dashboard/accounting-reports?tab=${k}`, { scroll: false }); }} className={`${rep === k ? 'tab tab-active' : 'tab'}`}>{l}</button>)}</div>
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
           {(rep === 'pnl' || rep === 'ledger') && <label>From <input type="date" className={field} value={from} onChange={e => setFrom(e.target.value)} /></label>}
           <label>{rep === 'pnl' || rep === 'ledger' ? 'To' : 'As of'} <input type="date" className={field} value={to} onChange={e => setTo(e.target.value)} /></label>
@@ -105,10 +112,10 @@ export default function AccountingReportsPage() {
 
       {data && rep === 'debtors' && (
         <div className="table-wrap"><table className="w-full text-left text-sm"><thead className=""><tr><th className="p-3">Party</th><th className="text-right">0–30</th><th className="text-right">31–60</th><th className="text-right">61–90</th><th className="text-right">90+</th><th className="pr-3 text-right">Total</th></tr></thead>
-          <tbody>{data.rows.map((r: any) => (<>
-            <tr key={r.party} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => setOpen({ ...open, [r.party]: !open[r.party] })}><td className="p-3 font-semibold">{open[r.party] ? '▾' : '▸'} {r.party}</td>
+          <tbody>{data.rows.map((r: any) => (<Fragment key={r.party}>
+            <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => setOpen({ ...open, [r.party]: !open[r.party] })}><td className="p-3 font-semibold">{open[r.party] ? '▾' : '▸'} {r.party}</td>
               {['0-30', '31-60', '61-90', '90+'].map(b => <td key={b} className={`text-right ${b === '90+' && r[b] > 0 ? 'font-bold text-red-600' : ''}`}>{r[b] ? inr(r[b]) : ''}</td>)}<td className="pr-3 text-right font-bold">{inr(r.total)}</td></tr>
-            {open[r.party] && r.invoices.map((i: any) => <tr key={i.invoiceNumber} className="bg-slate-50 text-xs"><td className="py-1 pl-8">{i.invoiceNumber} · {new Date(i.date).toLocaleDateString('en-IN')}</td><td colSpan={4} className="text-right">bucket {i.bucket}</td><td className="pr-3 text-right">{inr(i.outstanding)}</td></tr>)}</>))}
+            {open[r.party] && r.invoices.map((i: any) => <tr key={i.invoiceNumber} className="bg-slate-50 text-xs"><td className="py-1 pl-8">{i.invoiceNumber} · {new Date(i.date).toLocaleDateString('en-IN')}</td><td colSpan={4} className="text-right">bucket {i.bucket}</td><td className="pr-3 text-right">{inr(i.outstanding)}</td></tr>)}</Fragment>))}
             {!data.rows.length && <tr><td colSpan={6} className="p-8 text-center text-sm text-slate-400">Nothing outstanding.</td></tr>}</tbody>
           <tfoot><tr className="border-t-2 border-slate-800 font-bold"><td className="p-3">Total</td>{['0-30', '31-60', '61-90', '90+'].map(b => <td key={b} className="text-right">{inr(data.totals[b])}</td>)}<td className="pr-3 text-right">{inr(data.totals.total)}</td></tr></tfoot></table></div>
       )}
@@ -122,8 +129,8 @@ export default function AccountingReportsPage() {
           <div className="table-wrap">
             <table className="w-full text-left text-sm">
               <thead><tr><th>Supplier</th><th className="text-right">Billed</th><th className="text-right">Received, not billed</th><th className="text-right">Advances</th><th className="text-right">0–30</th><th className="text-right">31–60</th><th className="text-right">61–90</th><th className="text-right">90+</th><th className="pr-3 text-right">Net payable</th></tr></thead>
-              <tbody>{data.rows.map((r: any) => (<>
-                <tr key={r.supplierId} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen({ ...open, [r.supplierId]: !open[r.supplierId] })}>
+              <tbody>{data.rows.map((r: any) => (<Fragment key={r.supplierId}>
+                <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen({ ...open, [r.supplierId]: !open[r.supplierId] })}>
                   <td className="font-semibold">{open[r.supplierId] ? '▾' : '▸'} {r.party}</td>
                   <td className="text-right num">{r.billed ? inr(r.billed) : ''}</td>
                   <td className="text-right num">{r.unbilled ? <span className="text-amber-700">{inr(r.unbilled)}</span> : ''}</td>
@@ -136,7 +143,7 @@ export default function AccountingReportsPage() {
                     <td className="py-1.5 pl-8"><span className={`mr-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${i.kind === 'BILL' ? 'bg-blue-50 text-blue-700' : i.kind === 'UNBILLED' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{i.kind === 'BILL' ? 'Bill' : i.kind === 'UNBILLED' ? 'Not billed' : 'Advance'}</span>{i.ref} · {new Date(i.date).toLocaleDateString('en-IN')}</td>
                     <td colSpan={7} className="text-slate-500">{i.detail}{i.bucket ? ` · ${i.bucket} days` : ''}</td>
                     <td className="pr-3 text-right num">{inr(i.amount)}</td>
-                  </tr>))}</>))}
+                  </tr>))}</Fragment>))}
                 {!data.rows.length && <tr><td colSpan={9} className="p-8 text-center text-sm text-slate-400">Nothing owed to suppliers.</td></tr>}</tbody>
               <tfoot><tr className="border-t-2 border-slate-800 font-bold"><td>Total</td><td className="text-right num">{inr(data.totals.billed)}</td><td className="text-right num">{inr(data.totals.unbilled)}</td><td className="text-right num">-{inr(data.totals.advances)}</td>{['0-30', '31-60', '61-90', '90+'].map(b => <td key={b} className="text-right num">{inr(data.totals[b])}</td>)}<td className="pr-3 text-right num">{inr(data.totals.net)}</td></tr></tfoot>
             </table>

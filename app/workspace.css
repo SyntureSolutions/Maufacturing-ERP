@@ -56,11 +56,17 @@
 .px-avatar:hover { border-color: #fff; }
 
 /* Drop-down panels (module menu, user menu) */
+.px-drop-wrap { position: absolute; top: 100%; z-index: 70; display: flex; align-items: flex-start; }
 .px-drop { position: absolute; top: 100%; z-index: 70; min-width: 240px; max-height: 75vh; overflow-y: auto; padding: 6px; border: 1px solid var(--px-line); border-radius: 0 0 var(--px-radius) var(--px-radius); background: #fff; color: var(--px-ink); box-shadow: 0 12px 28px rgba(22, 36, 63, .18); }
+.px-drop-wrap > .px-drop { position: static; }
+.px-drop--sub { min-width: 210px; margin-left: -1px; border-radius: 0 var(--px-radius) var(--px-radius) var(--px-radius); }
 .px-drop__head { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--px-muted); }
 .px-drop__item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 0; border-left: 3px solid transparent; border-radius: 4px; background: none; color: var(--px-ink); font: inherit; text-align: left; cursor: pointer; }
 .px-drop__item:hover { background: var(--px-blue-soft); border-left-color: var(--px-orange); }
 .px-drop__item.is-current { color: var(--px-blue-dark); font-weight: 700; }
+.px-drop__item--sub { justify-content: space-between; }
+.px-drop__item--sub svg { width: 14px; height: 14px; color: var(--px-muted); flex: none; }
+.px-drop__item--sub.is-open { background: var(--px-blue-soft); border-left-color: var(--px-orange); }
 .px-drop__sep { height: 1px; margin: 5px 4px; background: var(--px-line); }
 
 /* ---------- Command bar ---------- */
