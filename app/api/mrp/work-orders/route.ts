@@ -54,14 +54,15 @@ export async function POST(req: NextRequest) {
     try {
       for (const p of plan) {
         const parent = p.parentProduct ? byProduct.get(p.parentProduct) : undefined;
+        const bom = bomOf.get(p.product);
         const wo = await WorkOrder.create({
-          woNumber: await nextWoNumber(), product: p.product, bom: bomOf.get(p.product)._id, quantity: p.quantity,
+          woNumber: await nextWoNumber(), product: p.product, bom: bom._id, quantity: p.quantity,
           demandType: forOrder ? 'MTO' : 'MTS', ...(forOrder ? { salesOrder: forOrder._id, salesOrderRef: forOrder.soNumber } : {}), status: 'PLANNED', priority: p.itemType === 'FG' ? 'HIGH' : 'MEDIUM',
           plannedStartDate: new Date(today.getTime() + p.startOffsetDays * DAY), plannedEndDate: new Date(today.getTime() + p.endOffsetDays * DAY),
           parentWorkOrder: parent?._id, mrpRun: run._id,
         });
         byProduct.set(p.product, wo);
-        created.push({ _id: wo._id, woNumber: wo.woNumber, product: p.product, itemType: p.itemType, quantity: p.quantity, parentWorkOrder: parent?.woNumber, plannedStartDate: wo.plannedStartDate, plannedEndDate: wo.plannedEndDate });
+        created.push({ _id: wo._id, woNumber: wo.woNumber, product: p.product, itemType: p.itemType, quantity: p.quantity, bomId: String(bom._id), bomNumber: bom.bomNumber, bomVersion: bom.version, parentWorkOrder: parent?.woNumber, plannedStartDate: wo.plannedStartDate, plannedEndDate: wo.plannedEndDate });
       }
     } catch (err) {
       // all-or-nothing: remove anything already created and let the user retry

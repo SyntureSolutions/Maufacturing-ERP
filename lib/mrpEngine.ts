@@ -30,6 +30,10 @@ export interface MRPRow {
   orderBy?: Date;       // needBy less the lead time: buy or start by then
   late?: boolean;       // ordering today is already too late for needBy
   notPlanned?: boolean; // item master says "do not plan": shown, never indented or made
+  bomId?: string;
+  bomNumber?: string;
+  bomVersion?: string;
+  missingBom?: boolean;
 }
 
 export interface DemandLine { product: string; quantity: number; requiredDate: Date; source: string }
@@ -38,12 +42,18 @@ const TYPE_MAP: Record<string, ItemType> = { FINISHED_GOOD: 'FG', SEMI_FINISHED:
 const MAX_DEPTH = 12;
 
 interface BomComp { product: string; quantity: number; wastagePercentage: number }
+interface BomEntry { bomId: string; bomNumber?: string; bomVersion: string; components: BomComp[] }
 
-async function loadBomMap(): Promise<Map<string, BomComp[]>> {
+async function loadBomMap(): Promise<Map<string, BomEntry>> {
   // each item's default BOM, quantities turned into stock units per ONE unit of the item
-  const map = new Map<string, BomComp[]>();
+  const map = new Map<string, BomEntry>();
   for (const [product, b] of await defaultBoms()) {
-    map.set(product, (b.components || []).map((c: any) => ({ product: String(c.product), quantity: perUnit(b, c), wastagePercentage: c.wastagePercentage || 0 })));
+    map.set(product, {
+      bomId: String(b._id),
+      bomNumber: b.bomNumber,
+      bomVersion: String(b.version),
+      components: (b.components || []).map((c: any) => ({ product: String(c.product), quantity: perUnit(b, c), wastagePercentage: c.wastagePercentage || 0 })),
+    });
   }
   return map;
 }
@@ -132,7 +142,7 @@ export async function runMRP(demand: DemandLine[], opts: MrpOptions = {}): Promi
     const covered = Math.min(pool.get(id) || 0, qty);
     pool.set(id, (pool.get(id) || 0) - covered);
     const short = qty - covered;
-    const comps = bomMap.get(id);
+    const comps = bomMap.get(id)?.components;
     if (short <= 0 || !comps) return;
     const next = new Set(path).add(id);
     // components are needed before the item is made: its lead time (production time) earlier
@@ -153,13 +163,18 @@ export async function runMRP(demand: DemandLine[], opts: MrpOptions = {}): Promi
     const net = skip ? 0 : Math.max(0, grossReq + Math.max(reorderLevel, safetyStock) - sup);
     const need = needBy.get(id), lead = leadOf(id);
     const orderBy = need ? new Date(need.getTime() - lead * DAY) : undefined;
+    const itemType = TYPE_MAP[p.productType] || 'RM';
+    const bomEntry = bomMap.get(id);
+    const missingBom = !bomEntry && (itemType === 'FG' || itemType === 'SFG');
     rows.push({
       product: id, name: p.name, sku: p.sku, category: p.category?.name,
-      itemType: TYPE_MAP[p.productType] || 'RM',
-      orderType: bomMap.has(id) ? 'WORK_ORDER' : 'PURCHASE',
+      itemType,
+      orderType: bomEntry ? 'WORK_ORDER' : 'PURCHASE',
       grossReq: round(grossReq), inStock: round(inStock.get(id) || 0), poPipeline: round(poPipeline.get(id) || 0),
       openWorkOrders: round(openWO.get(id) || 0), reorderLevel, netIndentQty: round(net),
       safetyStock, needBy: need, leadTimeDays: lead, orderBy, late: !!(net > 0 && orderBy && orderBy < today), ...(skip ? { notPlanned: true } : {}),
+      ...(bomEntry ? { bomId: bomEntry.bomId, ...(bomEntry.bomNumber ? { bomNumber: bomEntry.bomNumber } : {}), bomVersion: bomEntry.bomVersion } : {}),
+      ...(missingBom ? { missingBom: true } : {}),
       ...(opts.extraSupply ? { onIndent: round(opts.extraSupply.get(id) || 0) } : {}),
     });
   }
@@ -169,7 +184,7 @@ export async function runMRP(demand: DemandLine[], opts: MrpOptions = {}): Promi
 
 const round = (n: number) => Math.round(n * 10000) / 10000;
 
-export interface BomNode { product: string; name: string; sku: string; itemType: ItemType; quantity: number; uom?: string; children: BomNode[] }
+export interface BomNode { product: string; name: string; sku: string; itemType: ItemType; quantity: number; uom?: string; bomId?: string; bomNumber?: string; bomVersion?: string; children: BomNode[] }
 
 // Multi-level BOM tree for the explorer; quantities are per one unit of the root
 export async function buildBomTree(rootId: string, rootQty = 1): Promise<BomNode | null> {
@@ -178,11 +193,13 @@ export async function buildBomTree(rootId: string, rootQty = 1): Promise<BomNode
   const build = (id: string, qty: number, depth: number, path: Set<string>): BomNode => {
     if (depth > MAX_DEPTH || path.has(id)) throw new Error(`BOM loop detected at ${productMap.get(id)?.sku || id}`);
     const p = productMap.get(id);
+    const bomEntry = bomMap.get(id);
     const next = new Set(path).add(id);
     return {
       product: id, name: p?.name || 'Unknown', sku: p?.sku || '', uom: p?.uom,
       itemType: TYPE_MAP[p?.productType] || 'RM', quantity: round(qty),
-      children: (bomMap.get(id) || []).map(c => build(c.product, qty * c.quantity * (1 + c.wastagePercentage / 100), depth + 1, next)),
+      ...(bomEntry ? { bomId: bomEntry.bomId, ...(bomEntry.bomNumber ? { bomNumber: bomEntry.bomNumber } : {}), bomVersion: bomEntry.bomVersion } : {}),
+      children: (bomEntry?.components || []).map(c => build(c.product, qty * c.quantity * (1 + c.wastagePercentage / 100), depth + 1, next)),
     };
   };
   return productMap.has(rootId) ? build(rootId, rootQty, 0, new Set()) : null;

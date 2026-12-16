@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     if (!authedUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     try {
       await dbConnect();
-      const runs = await MRPRun.find().populate('demandInputs.product', 'name sku').populate('plannedOrders.product', 'name sku').sort({ runDate: -1 }).limit(50).lean();
+      const runs = await MRPRun.find().populate('demandInputs.product', 'name sku').populate('plannedOrders.product', 'name sku').populate('bomRefs.product', 'name sku').sort({ runDate: -1 }).limit(50).lean();
       if (runs.length || !demoMode()) return NextResponse.json(runs);
     } catch (dbErr) {
       demoOrThrow(dbErr); // sample data only in demo mode

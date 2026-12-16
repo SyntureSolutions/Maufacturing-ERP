@@ -1,6 +1,7 @@
 'use client';
 
 import { Alert } from '@/components/ui';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const TYPE_STYLE: Record<string, string> = {
@@ -31,6 +32,7 @@ function TreeNode({ node, depth }: { node: any; depth: number }) {
         <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${TYPE_STYLE[node.itemType]}`}>{node.itemType}</span>
         <span className="font-semibold text-slate-800">{node.name}</span>
         <span className="text-xs text-slate-400">{node.sku}</span>
+        {(node.bomNumber || node.bomVersion) && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{node.bomNumber ? `${node.bomNumber} · ` : ''}v{node.bomVersion}</span>}
         <span className="ml-auto text-xs font-semibold text-slate-600">{node.quantity} {node.uom}</span>
       </div>
       {open && node.children.map((c: any) => <TreeNode key={c.product + c.sku} node={c} depth={depth + 1} />)}
@@ -135,11 +137,11 @@ export default function MrpPlanner() {
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="mb-2 text-sm font-bold">Work orders created from this run</div>
             <div className="overflow-x-auto"><table className="w-full text-sm">
-              <thead><tr><th className="py-1.5 text-left">Work order</th><th className="text-left">Product</th><th className="text-left">Type</th><th className="text-right">Qty</th><th className="text-left pl-4">Builds for</th><th className="text-left">Window</th></tr></thead>
+              <thead><tr><th className="py-1.5 text-left">Work order</th><th className="text-left">Product</th><th className="text-left">BOM ref</th><th className="text-left">Type</th><th className="text-right">Qty</th><th className="text-left pl-4">Builds for</th><th className="text-left">Window</th></tr></thead>
               <tbody>{woResult.created.map((w: any) => {
                 const p = matrix?.find((x: any) => x.product === w.product);
                 return (<tr key={w._id} className="border-t border-slate-200">
-                  <td className="py-1.5 font-semibold num">{w.woNumber}</td><td>{p?.name}</td><td>{w.itemType === 'SFG' ? 'Sub-assembly' : 'Assembly'}</td><td className="text-right num">{w.quantity}</td>
+                  <td className="py-1.5 font-semibold num">{w.woNumber}</td><td>{p?.name}</td><td className="text-xs">{w.bomId ? <Link href={`/dashboard/masters/bom?id=${w.bomId}`} className="font-semibold text-blue-700 hover:underline">{w.bomNumber ? `${w.bomNumber} · ` : ''}v{w.bomVersion}</Link> : '—'}</td><td>{w.itemType === 'SFG' ? 'Sub-assembly' : 'Assembly'}</td><td className="text-right num">{w.quantity}</td>
                   <td className="pl-4">{w.parentWorkOrder || '—'}</td><td className="num whitespace-nowrap">{new Date(w.plannedStartDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} → {new Date(w.plannedEndDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</td></tr>);
               })}</tbody>
             </table></div>
@@ -149,13 +151,14 @@ export default function MrpPlanner() {
         {matrix && (matrix.length ? (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className=""><tr>
-              <th className="p-2 text-left">Item</th><th className="p-2">Type</th><th className="p-2 text-right">Req qty</th><th className="p-2 text-right">In stock</th>
+              <th className="p-2 text-left">Item</th><th className="p-2">Type</th><th className="p-2">BOM ref</th><th className="p-2 text-right">Req qty</th><th className="p-2 text-right">In stock</th>
               <th className="p-2 text-right">PO pipeline</th><th className="p-2 text-right">Open WO</th><th className="p-2 text-right">Reorder / safety</th><th className="p-2 text-right">Net indent qty</th><th className="p-2">Need by</th><th className="p-2" title="Need by less the lead time in the item master">Order / start by</th><th className="p-2">Action</th>
             </tr></thead>
             <tbody>{matrix.map(r => (
               <tr key={r.product} className="border-t border-slate-100">
                 <td className="p-2">{r.name} <span className="text-xs text-slate-400">{r.sku}</span></td>
                 <td className="p-2 text-center"><span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${TYPE_STYLE[r.itemType]}`}>{r.itemType}</span></td>
+                <td className="p-2 text-xs">{r.bomId ? <Link href={`/dashboard/masters/bom?id=${r.bomId}`} className="font-semibold text-blue-700 hover:underline">{r.bomNumber ? `${r.bomNumber} · ` : ''}v{r.bomVersion}</Link> : r.missingBom ? <Link href="/dashboard/masters/bom?new=1" className="font-semibold text-amber-700 hover:underline">Create BOM</Link> : '—'}</td>
                 <td className={cell}>{r.grossReq}</td><td className={cell}>{r.inStock}</td><td className={cell}>{r.poPipeline}</td><td className={cell}>{r.openWorkOrders}</td><td className={cell}>{r.reorderLevel}{r.safetyStock ? ` / ${r.safetyStock}` : ''}</td>
                 <td className={`${cell} font-bold ${r.netIndentQty > 0 ? 'text-red-600' : 'text-emerald-600'}`}>{r.netIndentQty}</td>
                 <td className="p-2 text-xs">{shortDay(r.needBy)}</td>

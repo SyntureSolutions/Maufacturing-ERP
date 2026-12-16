@@ -64,8 +64,10 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
 
 - On the **Stock & Planning** tab of each item, keep **Stock Type** = `STOCKABLE`, **Batch Managed** = checked, **MRP Type** = `Plan by MRP (PD)`.
 
-### 5. Bills of Material (BOM) & Stages
-- **Navigate:** **Masters → Bills of Material** (`/dashboard/masters/bom`) → Click **New**:
+### 5. Bills of Material (BOM) & Stages *(Required before MRP)*
+- **Navigate:** **Masters → Bills of Material** (`/dashboard/masters/bom`) → Click **New** (`Ctrl + N`):
+  - Every new BOM is assigned a sequential **BOM Number** (`BOM-YYYY-NNNN`, e.g., `BOM-2026-0001`) and version (`v1`, `v2`, …).
+  - Any unused BOM version (`Draft`, `Waiting for approval`, `Active`, or `Obsolete`) can be removed using **Delete BOM** (unless a Work Order already references it).
   1. **BOM 1 (Semi-Finished):** Product = `SFG-FRM-001` (`Welded & Coated Frame`), Base Qty = `1 pcs`
      - **Component:** `RM-STL-001` × `1` pcs
      - **Operations:** `1. Cutting`, `2. Welding`, `3. Powder Coating`
@@ -106,13 +108,15 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
 
 ---
 
-### Step 2: MRP → Purchase Indent → Purchase Order
-1. **Run MRP:** **Planning → MRP Planner** (`/dashboard/mrp?tab=PLANNER`)
-   - Run MRP (`Calculate & Save`). It sees demand for `10` units of `FG-BIK-001` and calculates shortages for `RM-STL-001` (`10`), `CMP-BRK-001` (`10`), and `PKG-BOX-001` (`10`).
-   - Click **Create Purchase Indents** and **Create Work Orders**.
-2. **Purchase Indent → Purchase Order:**
+### Step 2: BOM Verification → MRP → Purchase Indent → Purchase Order
+> **Plan to Produce Flow:** `Bill of Materials → MRP → Work Order → Material Request → Shop Floor (WIP) → Quality Check → Finished Stock`
+1. **Confirm Active BOMs:** Ensure `SFG-FRM-001` and `FG-BIK-001` have `Active` default BOMs under **Masters → Bills of Material** (`/dashboard/masters/bom`).
+2. **Run MRP:** **Planning → MRP Planner** (`/dashboard/mrp?tab=PLANNER`)
+   - Click **Preview** or **Run & save**. MRP explodes each manufactured item's active BOM, shows its **BOM Ref** (`BOM-YYYY-NNNN · v1`, or flags `Create BOM` / `No active BOM` if missing), and calculates shortages for `RM-STL-001` (`10`), `CMP-BRK-001` (`10`), and `PKG-BOX-001` (`10`).
+   - Click **Create purchase indents** and **Create work orders**. Both carry the **BOM reference** (`BOM` / `bomRefs`) from the MRP run.
+3. **Purchase Indent → Purchase Order:**
    - Go to **Purchase → Purchase Indents** (`/dashboard/procurement?tab=INDENTS`) → select the approved indent lines (or go to **Purchase → Purchase Orders** `/dashboard/transactions/purchase-order` → **New**).
-   - Select Vendor `SUP-001` (`Bharat Alloy & Components Ltd`), add `RM-STL-001` × `20`, `CMP-BRK-001` × `20`, `PKG-BOX-001` × `20` (buying a bit extra above 10 keeps safety stock healthy).
+   - Select Vendor `SUP-001` (`Bharat Alloy & Components Ltd`), add `RM-STL-001` × `20`, `CMP-BRK-001` × `20`, `PKG-BOX-001` × `20` (buying a bit extra above 10 keeps safety stock healthy; ensure non-zero unit rates are entered).
    - **Save** the PO, and click **Approve** on the PO card if it lands in `Pending Approval` so it becomes **`Approved / Ordered`**.
 
 ---
@@ -127,7 +131,7 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
 3. **Put-Away:**
    - Click **`Put away`** in the **Location** column for each line and assign **`W1` / `Z1` / `R1` / `B1`**.
    - *Verify:* Go to **Inventory → Stock by Item** (`/dashboard/inventory/items`) → all 3 raw/packing items now show **`AVAILABLE: 20` (`In stock`)**!
-4. *(Optional Accounting)* Book the **Vendor Bill** under **Purchase → Vendor Bills** (`/dashboard/vendor-bills`) and pay it under **Accounts → Vouchers** (`/dashboard/financial-accounting` → `BANK_PAYMENT`).
+4. *(Optional Accounting)* Book the **Vendor Bill** under **Purchase → Vendor Bills** (`/dashboard/vendor-bills`) and pay it under **Accounts → Financial Accounting → Bank payment** (`/dashboard/financial-accounting?tab=BANK_PAYMENT`).
 
 ---
 
@@ -136,7 +140,7 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
    - Open your `MTO` Work Order for `FG-BIK-001` × `10` (or create one with `Demand type = Make to Order` linked to your Sales Order) and click **Start** (`IN_PROGRESS`).
 2. **Issue Materials (MRN):** **Production → Material Requests** (`/dashboard/procurement?tab=MRN`)
    - Select the Work Order → click **Create MRN & reserve stock**.
-   - Click **Issue from store** → **Confirm issue**.
+   - Click **Issue from store** → scan the barcode or enter the exact SKU of each reserved item → **Confirm issue**.
    - *Result:* Raw materials are deducted from `W1` and their cost is transferred to the Work Order's WIP value.
 3. **Shop Floor (WIP):** **Production → Shop Floor (WIP)** (`/dashboard/production/wip`)
    - For each stage (`Cutting` → `Welding` → `Assembly`), click **Log stage output**, enter `Input Qty: 10`, `Good Qty: 10`, `Scrap: 0`, `Rework: 0`, Operator: `Ramesh`, and **Save**.
@@ -158,11 +162,11 @@ Then sign in at `http://localhost:3000/login` with `admin@company.com` / `123456
 ---
 
 ### Step 6: Customer Receipt, Accounting Reports & Live Analytics
-1. **Customer Payment Receipt:** **Accounts → Vouchers** (`/dashboard/financial-accounting`)
+1. **Customer Payment Receipt:** Hover **Accounts → Financial Accounting → Bank receipt** (`/dashboard/financial-accounting?tab=BANK_RECEIPT`) *(nested dropdown also provides Bank payment, Cash payment, Cash receipt, Debit note, Credit note, Expense, Petty cash, Journal, and Contra)*.
    - Create a **Bank Receipt** (`BANK_RECEIPT`) for Customer `Metro Cycles Retail Pvt Ltd` against the Tax Invoice amount (`₹2,07,200` including 12% GST).
    - *Result:* Tax Invoice status updates to **`PAID`**.
 2. **Verify Financial Reports:**
    - **Accounts → Receivables Ageing** (`/dashboard/finance?tab=AR_AGING`)
-   - **Accounts → Trial Balance, P&L, Balance Sheet** (`/dashboard/accounting-reports`)
+   - Hover **Accounts → Accounting Reports** (`/dashboard/accounting-reports?tab=...`) to jump directly to **General Ledger** (`?tab=ledger`), **Outstanding - Sundry Debtors** (`?tab=debtors`), **Outstanding - Sundry Creditors** (`?tab=creditors`), **Trial Balance** (`?tab=trial`), **Profit & Loss** (`?tab=pnl`), or **Balance Sheet** (`?tab=bs`).
 3. **Verify Live Graphical Analytics:**
    - Open the **Main Dashboard** (`/dashboard`) or **Reports → Platform Analytics** (`/dashboard/analytics`) to see your real-time Revenue, Procurement Spend, Order-to-Cash Funnel, Production Output, Inventory Health, and QC metrics updated dynamically from MongoDB.

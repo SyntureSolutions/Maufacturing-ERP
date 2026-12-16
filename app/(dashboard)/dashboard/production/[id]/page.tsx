@@ -74,7 +74,7 @@ export default function WorkOrderObjectPage() {
             <Field label="Parent Work Order">{wo.parentWorkOrder ? <Link className="text-[var(--erp-accent)] hover:underline" href={`/dashboard/production/${wo.parentWorkOrder}`}>Open parent order</Link> : ''}</Field>
             <Field label="Planned Start">{fmtDay(wo.plannedStartDate)}</Field><Field label="Planned Finish">{fmtDay(wo.plannedEndDate)}</Field>
             <Field label="Actual Start">{fmtDay(wo.actualStartDate)}</Field><Field label="Actual Finish">{fmtDay(wo.actualEndDate)}</Field>
-            <Field label="Bill of Materials">{wo.bom?.version ? `Version ${wo.bom.version}` : ''}</Field>
+            <Field label="Bill of Materials">{wo.bom ? <Link className="text-[var(--erp-accent)] hover:underline" href={`/dashboard/masters/bom?id=${wo.bom._id || wo.bom}`}>{wo.bom?.bomNumber ? `${wo.bom.bomNumber} · ` : ''}{wo.bom?.version ? `Version ${wo.bom.version}` : 'Open BOM'}</Link> : ''}</Field>
           </div>}
 
           {tab === 'Material' && <div className="form-grid">

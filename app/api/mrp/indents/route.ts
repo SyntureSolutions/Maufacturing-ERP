@@ -37,11 +37,13 @@ export async function POST(req: NextRequest) {
     // the fixed supplier on each product's source list is proposed; an order-driven run needs the material by the order's date
     const fixed = await fixedSuppliers(rows.map((r: any) => r.product));
     const so: any = run.salesOrder ? await SalesOrder.findById(run.salesOrder).select('deliveryDate').lean() : null;
+    const bomRefs = Array.isArray(run.bomRefs) ? run.bomRefs : [];
     const created = [];
     for (const [category, items] of groups) {
       created.push(await PurchaseIndent.create({
         number: await nextDocNumber(PurchaseIndent, 'IND'),
         source: 'MRP', mrpRun: run._id, salesOrder: run.salesOrder || undefined, category, requestedBy: user.name,
+        ...(bomRefs.length ? { bomRefs } : {}),
         items: items.map(i => ({ product: i.product, quantity: i.netIndentQty, preferredSupplier: fixed.get(String(i.product)), requiredBy: i.needBy || so?.deliveryDate || undefined })),
       }));
     }
