@@ -3,17 +3,18 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import BillOfMaterials from '@/models/BillOfMaterials';
 import WorkOrder from '@/models/WorkOrder';
-import '@/models/Product';
+import Product from '@/models/Product';
 import { verifyAuth } from '@/lib/auth';
 import { HttpError, statusOf } from '@/lib/httpError';
 import { requestApproval } from '@/lib/approvals';
+import { ApprovalRequest } from '@/models/ApprovalMatrix';
 import { BOM_EDIT_ROLES, activateBom, assertNoLoop, cleanBomInput, nextVersion } from '@/lib/bom';
 
 // One bill of materials.
 // PATCH { ...fields }                  edits a draft
 // PATCH { action: 'activate' }         makes a draft the item's default; if the approval matrix has a BOM activation rule it goes for approval first
 // PATCH { action: 'new-version' }      copies this BOM into a new draft
-// DELETE                               removes a draft that no work order uses
+// DELETE                               removes any version that no work order uses
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -116,8 +117,12 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Bill of materials not found.' }, { status: 404 });
     await dbConnect();
     if (await WorkOrder.exists({ bom: id })) return NextResponse.json({ error: 'A work order uses this BOM, so it is kept.' }, { status: 409 });
-    const gone = await BillOfMaterials.findOneAndDelete({ _id: id, status: 'DRAFT' });
-    if (!gone) return NextResponse.json({ error: (await BillOfMaterials.exists({ _id: id })) ? 'Only a draft can be deleted. An active BOM is retired by activating a newer version.' : 'Bill of materials not found.' }, { status: 409 });
+    const gone = await BillOfMaterials.findByIdAndDelete(id);
+    if (!gone) return NextResponse.json({ error: 'Bill of materials not found.' }, { status: 404 });
+    if (gone.status === 'PENDING_APPROVAL') {
+      await ApprovalRequest.deleteMany({ module: 'BOM_ACTIVATION', refId: id, status: 'PENDING' });
+    }
+    await Product.updateMany({ bomId: id }, { $unset: { bomId: 1 } });
     return NextResponse.json({ deleted: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: statusOf(err) });

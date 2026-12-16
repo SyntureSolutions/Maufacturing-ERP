@@ -89,10 +89,10 @@ export default function CustomerModal({ isOpen, onClose, onSuccess, customer }: 
     if (name === 'gstin') {
       const upper = value.toUpperCase();
       const derivedState = upper.length >= 2 ? upper.slice(0, 2) : '';
-      setFormData(prev => ({ 
-        ...prev, 
+      setFormData(prev => ({
+        ...prev,
         gstin: upper,
-        stateCode: derivedState || prev.stateCode 
+        stateCode: derivedState || prev.stateCode
       }));
     } else {
       setFormData(prev => ({ ...prev, [name]: value }));
@@ -413,7 +413,7 @@ export default function CustomerModal({ isOpen, onClose, onSuccess, customer }: 
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-slate-800">Sales areas</h4>
-                <button type="button" onClick={() => setSalesAreas(prev => [...prev, blankArea()])} className="px-3 py-1.5 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg">+ Add sales area</button>
+                <button type="button" onClick={() => setSalesAreas(prev => [...prev, blankArea()])} className="px-3 py-1.5 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg">+ Add sales area</button>
               </div>
               {salesAreas.length === 0 && <p className="text-xs text-slate-500">No sales area yet. Add one for each sales org, channel and division this customer buys from.</p>}
               {salesAreas.map((a, i) => (

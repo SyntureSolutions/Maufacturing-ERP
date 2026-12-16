@@ -109,7 +109,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
     try {
       const url = supplier?._id ? `/api/suppliers/${supplier._id}` : '/api/suppliers';
       const method = supplier?._id ? 'PATCH' : 'POST';
-      
+
       const payload = {
         ...formData,
         leadTime: Number(formData.leadTime) || 0,
@@ -121,7 +121,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      
+
       if (res.ok) {
         const data = await res.json();
         onSuccess?.(data);
@@ -142,7 +142,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      
+
       <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         <div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -151,7 +151,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-800">
-                {supplier ? 'Edit Supplier' : 'Register Supplier'}
+                {supplier ? 'Edit Supplier' : 'Add Vendor'}
               </h3>
               <p className="text-xs text-slate-500">Configure vendor information, GST credentials & procurement terms</p>
             </div>
@@ -174,7 +174,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Company / Vendor Name *</label>
-                <input 
+                <input
                   name="name"
                   value={formData.name}
                   onChange={handleInputChange}
@@ -185,7 +185,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Supplier Code *</label>
-                <input 
+                <input
                   name="code"
                   value={formData.code}
                   onChange={handleInputChange}
@@ -202,7 +202,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Contact Person</label>
                 <div className="relative">
                   <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     name="contactPerson"
                     value={formData.contactPerson}
                     onChange={handleInputChange}
@@ -215,7 +215,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Email Address</label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     type="email"
                     name="email"
                     value={formData.email}
@@ -229,7 +229,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Phone</label>
                 <div className="relative">
                   <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     name="phone"
                     value={formData.phone}
                     onChange={handleInputChange}
@@ -246,7 +246,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">GSTIN (15 Chars)</label>
                 <div className="relative">
                   <CreditCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     name="gstin"
                     maxLength={15}
                     value={formData.gstin}
@@ -260,7 +260,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">PAN (10 Chars)</label>
                 <div className="relative">
                   <FileText className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     name="pan"
                     maxLength={10}
                     value={formData.pan}
@@ -274,7 +274,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Lead Time (Days)</label>
                 <div className="relative">
                   <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     type="number"
                     min="0"
                     name="leadTime"
@@ -311,7 +311,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
 
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Bank Details (Optional)</label>
-                <input 
+                <input
                   name="bankDetails"
                   value={formData.bankDetails}
                   onChange={handleInputChange}
@@ -326,7 +326,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Registered Address / Facility</label>
               <div className="relative">
                 <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
-                <textarea 
+                <textarea
                   name="address"
                   value={formData.address}
                   onChange={handleInputChange}
@@ -395,15 +395,15 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
           </div>
 
           <div className="px-8 py-5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
-            <button 
-              type="button" 
-              onClick={onClose} 
+            <button
+              type="button"
+              onClick={onClose}
               className="px-6 py-2.5 text-slate-500 font-bold hover:bg-slate-200 rounded-xl text-sm"
             >
               Cancel
             </button>
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               disabled={loading}
               className="flex items-center gap-2 px-8 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 disabled:opacity-50 text-sm cursor-pointer"
             >
@@ -412,7 +412,7 @@ export default function SupplierModal({ isOpen, onClose, onSuccess, supplier }: 
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              {supplier ? 'Update Supplier' : 'Register Supplier'}
+              {supplier ? 'Update Supplier' : 'Add Vendor'}
             </button>
           </div>
         </form>

@@ -1,9 +1,5 @@
 import { canOpen } from '@/components/layout/navigation';
 
-// The module menu in the app bar. Each module opens one drop-down; a node with children is a heading inside it.
-// Documents are listed in the order the work happens. `?tab=` opens a screen on one of its tabs.
-// Items a role may not open are hidden (the shell refuses them too, and the API enforces the real permission).
-
 export interface MenuNode { label: string; href?: string; children?: MenuNode[]; sep?: true; public?: true }
 
 const sep: MenuNode = { label: '', sep: true };
@@ -12,7 +8,7 @@ export const MENU: MenuNode[] = [
   {
     label: 'Masters', children: [
       { label: 'Customers', href: '/dashboard/dispatch?tab=CUSTOMERS' },
-      { label: 'Vendors', href: '/dashboard/suppliers' },
+      { label: 'Vendors', href: '/dashboard/vendors' },
       { label: 'Items', href: '/dashboard/masters/items' },
       { label: 'Item List & Categories', href: '/dashboard/products' },
       { label: 'HSN / SAC Codes', href: '/dashboard/masters/hsn' },
@@ -81,15 +77,36 @@ export const MENU: MenuNode[] = [
   },
   {
     label: 'Accounts', children: [
-      { label: 'Vouchers', href: '/dashboard/vouchers' },
+      {
+        label: 'Financial Accounting', href: '/dashboard/financial-accounting', children: [
+          { label: 'Bank payment', href: '/dashboard/financial-accounting?tab=BANK_PAYMENT' },
+          { label: 'Bank receipt', href: '/dashboard/financial-accounting?tab=BANK_RECEIPT' },
+          { label: 'Cash payment', href: '/dashboard/financial-accounting?tab=CASH_PAYMENT' },
+          { label: 'Cash receipt', href: '/dashboard/financial-accounting?tab=CASH_RECEIPT' },
+          { label: 'Debit note', href: '/dashboard/financial-accounting?tab=DEBIT_NOTE' },
+          { label: 'Credit note', href: '/dashboard/financial-accounting?tab=CREDIT_NOTE' },
+          { label: 'Expense', href: '/dashboard/financial-accounting?tab=EXPENSE' },
+          { label: 'Petty cash', href: '/dashboard/financial-accounting?tab=PETTY_CASH' },
+          { label: 'Journal', href: '/dashboard/financial-accounting?tab=JOURNAL' },
+          { label: 'Contra', href: '/dashboard/financial-accounting?tab=CONTRA' },
+        ],
+      },
       { label: 'Vendor Payments', href: '/dashboard/vendor-bills?tab=PAYABLES' },
       { label: 'Fixed Assets', href: '/dashboard/finance?tab=FIXED_ASSETS' },
       sep,
       { label: 'Ledgers', href: '/dashboard/finance?tab=GL_ACCOUNTS' },
       { label: 'Receivables Ageing', href: '/dashboard/finance?tab=AR_AGING' },
-      { label: 'Payables', href: '/dashboard/vendor-bills?tab=PAYABLES' },
       { label: 'Financial Statements', href: '/dashboard/finance?tab=STATEMENTS' },
-      { label: 'Trial Balance, P&L, Balance Sheet', href: '/dashboard/accounting-reports' },
+      {
+        label: 'Accounting Reports', href: '/dashboard/accounting-reports', children: [
+          { label: 'General Ledger', href: '/dashboard/accounting-reports?tab=ledger' },
+          { label: 'Outstanding - Sundry Debtors', href: '/dashboard/accounting-reports?tab=debtors' },
+          { label: 'Outstanding - Sundry Creditors', href: '/dashboard/accounting-reports?tab=creditors' },
+          { label: 'Trial Balance', href: '/dashboard/accounting-reports?tab=trial' },
+          { label: 'Profit & Loss', href: '/dashboard/accounting-reports?tab=pnl' },
+          { label: 'Balance Sheet', href: '/dashboard/accounting-reports?tab=bs' },
+        ],
+      },
       { label: 'Tally Export', href: '/dashboard/tally' },
     ],
   },
@@ -172,7 +189,7 @@ export const DEFAULT_FAVOURITES = [
   { label: 'Sales Orders', href: '/dashboard/transactions/sales-order' },
   { label: 'Delivery Challans', href: '/dashboard/dispatch?tab=DC' },
   { label: 'Items', href: '/dashboard/masters/items' },
-  { label: 'Vendors', href: '/dashboard/suppliers' },
+  { label: 'Vendors', href: '/dashboard/vendors' },
   { label: 'Stock & Batches', href: '/dashboard/inventory' },
 ];
 
@@ -196,7 +213,7 @@ export const FLOWS: { title: string; steps: { label: string; href: string }[] }[
       { label: 'Pick List', href: '/dashboard/dispatch?tab=PICK' },
       { label: 'Delivery Challan', href: '/dashboard/dispatch?tab=DC' },
       { label: 'Tax Invoice', href: '/dashboard/dispatch?tab=INV' },
-      { label: 'Receipt', href: '/dashboard/vouchers' },
+      { label: 'Receipt', href: '/dashboard/financial-accounting' },
     ],
   },
   {

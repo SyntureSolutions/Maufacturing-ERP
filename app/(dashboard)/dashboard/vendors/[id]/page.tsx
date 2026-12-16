@@ -30,13 +30,13 @@ export default function VendorObjectPage() {
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
-  if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/suppliers" className="btn btn-secondary btn-sm w-fit">Back to vendors</Link></div>;
+  if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/vendors" className="btn btn-secondary btn-sm w-fit">Back to vendors</Link></div>;
   if (!s) return <DetailShimmer />;
 
   return (
     <div className="ui-page !gap-0">
       <div className="obj-toolbar">
-        <Link href="/dashboard/suppliers" className="btn btn-sm btn-secondary"><ArrowLeft className="h-4 w-4" /> Vendors</Link>
+        <Link href="/dashboard/vendors" className="btn btn-sm btn-secondary"><ArrowLeft className="h-4 w-4" /> Vendors</Link>
         <button className="btn btn-sm btn-secondary" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> Change</button>
         <span className="ml-auto text-[13px] text-[var(--erp-muted)]">Created {fmtDay(s.createdAt)} · changed {fmtDay(s.updatedAt)}</span>
       </div>

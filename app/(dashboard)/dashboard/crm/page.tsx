@@ -40,7 +40,7 @@ export default function CrmPage() {
   const [compare, setCompare] = useState<any | null>(null);
   const [disc, setDisc] = useState<{ q: any; percent: string; reason: string; error?: string } | null>(null);
   const [me, setMe] = useState<{ id: string; role: string }>({ id: '', role: '' });
-  useEffect(() => { api('/api/auth/session').then(s => setMe({ id: s?.user?.id || '', role: s?.user?.role || '' })).catch(() => {}); }, []);
+  useEffect(() => { api('/api/auth/session').then(s => setMe({ id: s?.user?.id || '', role: s?.user?.role || '' })).catch(() => { }); }, []);
   const cancelEnquiry = (e: any) => {
     const reason = window.prompt(`Why is ${e.enquiryNumber} (${e.customerName}) being cancelled?`);
     if (reason) run(async () => { await api(`/api/enquiries/${e._id}`, 'PATCH', { action: 'cancel', reason }); }, `${e.enquiryNumber} cancelled.`);
@@ -103,7 +103,7 @@ export default function CrmPage() {
               </div>
               {(e.followUps || []).length > 0 && <ol className="space-y-1 border-l-2 border-slate-200 pl-3 text-xs">{[...e.followUps].sort((a: any, b: any) => +new Date(b.dueAt) - +new Date(a.dueAt)).map((f: any) => (
                 <li key={f._id}>{MODE_ICON[f.mode]} <b>{new Date(f.dueAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</b> — {f.status}{f.notes ? ` · ${f.notes}` : ''}{f.outcome ? ` → ${f.outcome}` : ''}
-                  {f.status === 'PENDING' && <button className="ml-2 font-bold text-blue-700" onClick={() => complete({ ...f, enquiryId: e._id, customerName: e.customerName })}>mark done</button>}</li>))}</ol>}
+                  {f.status === 'PENDING' && <button className="ml-2 font-bold text-blue-700 hover:underline hover:cursor-pointer" onClick={() => complete({ ...f, enquiryId: e._id, customerName: e.customerName })}>Mark Done</button>}</li>))}</ol>}
             </div>))}
           {!list.length && <p className="empty">No {region.toLowerCase()} enquiries.</p>}
           <div className="card"><div className="mb-2 text-sm font-bold">Recent customer communication</div>
@@ -115,10 +115,12 @@ export default function CrmPage() {
           <div key={q._id} className="flex flex-wrap items-center justify-between gap-2 card">
             <div><Link href={`/dashboard/transactions/quotation?id=${q._id}`} className="font-bold text-[var(--erp-accent)] hover:underline">{q.quoteNumber}</Link> <span className="ml-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold">{rev(q.revision || 1)}</span> <span className="ml-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">{q.orderType || 'DOMESTIC'}</span>
               <div className="text-xs text-slate-500">{q.customerName} · {q.stage.replaceAll('_', ' ')} · {inr(q.totalAmount)}{q.taxSummary ? ` + GST = ${inr(q.taxSummary.grandTotal)}` : ''}</div>
-              {(() => { const d = (q.discountRequests || []).at(-1); if (!d) return null; return (
-                <div className={`mt-1 text-xs font-semibold ${d.status === 'PENDING' ? 'text-amber-700' : d.status === 'APPROVED' ? 'text-emerald-700' : 'text-red-700'}`}>
-                  Discount {d.percent}% ({inr(d.amount)}) · {d.status === 'PENDING' ? `waiting for ${TIER_LABEL[d.requiredRole]} approval` : `${d.status.toLowerCase()} by ${d.decidedBy}`} · asked by {d.requestedBy}: {d.reason}{d.remarks ? ` · ${d.remarks}` : ''}
-                </div>); })()}</div>
+              {(() => {
+                const d = (q.discountRequests || []).at(-1); if (!d) return null; return (
+                  <div className={`mt-1 text-xs font-semibold ${d.status === 'PENDING' ? 'text-amber-700' : d.status === 'APPROVED' ? 'text-emerald-700' : 'text-red-700'}`}>
+                    Discount {d.percent}% ({inr(d.amount)}) · {d.status === 'PENDING' ? `waiting for ${TIER_LABEL[d.requiredRole]} approval` : `${d.status.toLowerCase()} by ${d.decidedBy}`} · asked by {d.requestedBy}: {d.reason}{d.remarks ? ` · ${d.remarks}` : ''}
+                  </div>);
+              })()}</div>
             <div className="space-x-2">
               <button className={`${btn} btn-secondary`} onClick={async () => { try { setCompare(await api(`/api/quotations/${q._id}/revise`)); } catch (e: any) { setMsg({ ok: false, text: e.message }); } }}>Revisions</button>
               <PdfButton url={pdfUrl.quotation(q._id)} title={`Quotation ${q.quoteNumber}`} label="Print" className={`${btn} btn-secondary`} />

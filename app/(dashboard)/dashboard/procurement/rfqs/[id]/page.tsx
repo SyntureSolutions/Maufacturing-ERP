@@ -72,14 +72,14 @@ export default function RfqObjectPage() {
         <div className="obj-pane">
           {tab === 'Rate comparison' && (quotes.length
             ? <div className="table-wrap !shadow-none"><table className="text-left text-sm">
-                <thead><tr><th>Vendor</th><th className="text-right">Freight</th><th className="text-right">GST %</th><th className="text-right">Lead Time</th><th>Payment Terms</th><th className="text-right">Landed Total</th><th>Remarks</th></tr></thead>
-                <tbody>{quotes.map((q, k) => (
-                  <tr key={k} className={totals[k] === best ? '!bg-[var(--erp-accent-soft)]' : ''}>
-                    <td>{q.supplier?.code ? `${q.supplier.code} ${q.supplier.name}` : q.supplier?.name}{totals[k] === best && quotes.length > 1 && <span className="ml-1.5 text-[11px] font-semibold text-emerald-700">lowest</span>}</td>
-                    <td className="text-right num">{fmtInr(q.freight)}</td><td className="text-right num">{q.gstPercent}%</td>
-                    <td className="text-right num">{q.leadTimeDays != null ? `${q.leadTimeDays} days` : '—'}</td><td>{q.paymentTerms || '—'}</td>
-                    <td className="text-right num font-semibold">{fmtInr(totals[k])}</td><td>{q.remarks || '—'}</td>
-                  </tr>))}</tbody></table></div>
+              <thead><tr><th>Vendor</th><th className="text-right">Freight</th><th className="text-right">GST %</th><th className="text-right">Lead Time</th><th>Payment Terms</th><th className="text-right">Landed Total</th><th>Remarks</th></tr></thead>
+              <tbody>{quotes.map((q, k) => (
+                <tr key={k} className={totals[k] === best ? '!bg-[var(--erp-accent-soft)]' : ''}>
+                  <td>{q.supplier?.code ? `${q.supplier.code} ${q.supplier.name}` : q.supplier?.name}{totals[k] === best && quotes.length > 1 && <span className="ml-1.5 text-[11px] font-semibold text-emerald-700">lowest</span>}</td>
+                  <td className="text-right num">{fmtInr(q.freight)}</td><td className="text-right num">{q.gstPercent}%</td>
+                  <td className="text-right num">{q.leadTimeDays != null ? `${q.leadTimeDays} days` : '—'}</td><td>{q.paymentTerms || '—'}</td>
+                  <td className="text-right num font-semibold">{fmtInr(totals[k])}</td><td>{q.remarks || '—'}</td>
+                </tr>))}</tbody></table></div>
             : <p className="text-sm text-[var(--erp-muted)]">No vendor has quoted yet.</p>)}
 
           {tab === 'Vendors' && <div className="table-wrap !shadow-none"><table className="text-left text-sm">
@@ -89,15 +89,15 @@ export default function RfqObjectPage() {
 
           {tab === 'Award' && (rfq.status === 'AWARDED'
             ? <div className="form-grid">
-                <Field label="Awarded To">{rfq.awardedSupplier?.code ? `${rfq.awardedSupplier.code} ${rfq.awardedSupplier.name}` : rfq.awardedSupplier?.name}</Field>
-                <Field label="Purchase Order">{rfq.purchaseOrder ? <Link className="text-[var(--erp-accent)] hover:underline" href={`/dashboard/purchase/${idOf(rfq.purchaseOrder)}`}>{rfq.purchaseOrder.poNumber}</Link> : 'Waiting for approval'}</Field>
-                <Field label="Remarks">{rfq.awardRemarks}</Field>
-              </div>
+              <Field label="Awarded To">{rfq.awardedSupplier?.code ? `${rfq.awardedSupplier.code} ${rfq.awardedSupplier.name}` : rfq.awardedSupplier?.name}</Field>
+              <Field label="Purchase Order">{rfq.purchaseOrder ? <Link className="text-[var(--erp-accent)] hover:underline" href={`/dashboard/purchase/${idOf(rfq.purchaseOrder)}`}>{rfq.purchaseOrder.poNumber}</Link> : 'Waiting for approval'}</Field>
+              <Field label="Remarks">{rfq.awardRemarks}</Field>
+            </div>
             : <p className="text-sm text-[var(--erp-muted)]">{rfq.status === 'CANCELLED' ? 'This RFQ was cancelled.' : 'Not awarded yet. Award it from the Procurement screen once the quotes are in.'}</p>)}
 
           {tab === 'Requisitions' && ((rfq.indents || []).length
             ? <div className="table-wrap !shadow-none"><table className="text-left text-sm"><thead><tr><th>Purchase Req.</th><th>Status</th></tr></thead>
-                <tbody>{rfq.indents.map((i: any) => <tr key={idOf(i)}><td><Link className="num text-[var(--erp-accent)] hover:underline" href={`/dashboard/procurement/indents/${idOf(i)}`}>{i.number}</Link></td><td>{String(i.status || '').replace(/_/g, ' ')}</td></tr>)}</tbody></table></div>
+              <tbody>{rfq.indents.map((i: any) => <tr key={idOf(i)}><td><Link className="num text-[var(--erp-accent)] hover:underline" href={`/dashboard/procurement/indents/${idOf(i)}`}>{i.number}</Link></td><td>{String(i.status || '').replace(/_/g, ' ')}</td></tr>)}</tbody></table></div>
             : <p className="text-sm text-[var(--erp-muted)]">No requisition is linked.</p>)}
         </div>
       </Section>

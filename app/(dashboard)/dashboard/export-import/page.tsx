@@ -2,16 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { TableShimmer } from '@/components/workspace/Shimmer';
-import { 
-  Globe2, 
-  FileText, 
-  ArrowRight, 
-  RefreshCcw, 
-  Plus, 
-  Ship, 
-  CheckCircle2, 
-  Clock, 
-  TrendingUp, 
+import {
+  Globe2,
+  FileText,
+  ArrowRight,
+  RefreshCcw,
+  Plus,
+  Ship,
+  CheckCircle2,
+  Clock,
+  TrendingUp,
   ShieldCheck,
   Loader2,
   Anchor
@@ -63,7 +63,7 @@ export default function ExportImportPage() {
           <button onClick={fetchDocs} className="p-3 text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-sm transition-colors" title="Refresh">
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button 
+          <button
             onClick={() => setIsModalOpen(true)}
             className="flex items-center gap-2 px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/20 transition-all text-xs"
           >
@@ -172,13 +172,12 @@ export default function ExportImportPage() {
                         <div className="text-[11px] text-slate-400 font-normal">~ ₹{(usdVal * 83).toLocaleString('en-IN')}</div>
                       </td>
                       <td className="p-4 text-center">
-                        <span className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider inline-flex items-center gap-1 ${
-                          d.status === 'CUSTOMS_CLEARED' || d.status === 'CLEARED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : d.status === 'REJECTED'
+                        <span className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider inline-flex items-center gap-1 ${d.status === 'CUSTOMS_CLEARED' || d.status === 'CLEARED'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : d.status === 'REJECTED'
                             ? 'bg-red-100 text-red-800'
                             : 'bg-blue-100 text-blue-800'
-                        }`}>
+                          }`}>
                           <Anchor className="w-3 h-3" /> {statusStr}
                         </span>
                       </td>

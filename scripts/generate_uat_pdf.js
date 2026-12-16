@@ -563,7 +563,7 @@ const htmlContent = `<!DOCTYPE html>
   <div class="test-card">
     <div class="test-card-header">
       <span class="test-card-title">TC-MD-03: Supplier Master Setup with Commercial Terms</span>
-      <span class="badge badge-blue">Path: /dashboard/suppliers &bull; + Add Supplier</span>
+      <span class="badge badge-blue">Path: /dashboard/vendors &bull; + Add Supplier</span>
     </div>
     <div class="test-card-body">
       <p><strong>Goal:</strong> Register a verified raw material vendor with statutory GSTIN and bank details.</p>
@@ -1226,7 +1226,7 @@ console.log('Compiling PDF via Microsoft Edge Headless...');
 try {
   const cmd = `"${edgePath}" --headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf="${pdfPublicPath}" "${htmlPath}"`;
   execSync(cmd, { stdio: 'inherit' });
-  
+
   if (fs.existsSync(pdfPublicPath)) {
     const stat = fs.statSync(pdfPublicPath);
     console.log(`Success! PDF generated at: ${pdfPublicPath} (${(stat.size / 1024).toFixed(1)} KB)`);

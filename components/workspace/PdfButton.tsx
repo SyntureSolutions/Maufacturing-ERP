@@ -9,7 +9,7 @@ export function PdfButton({ url, title, label = 'PDF', className = 'btn btn-sm b
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)} title={`Preview ${title}`}><FileText className="h-4 w-4" /> {label}</button>
+      <button type="button" className={className} onClick={() => setOpen(true)} title={`Preview ${title}`}><FileText className="h-4 w-4 shrink-0" /> <span>{label}</span></button>
       {open && <PdfPreview req={{ url, title }} onClose={() => setOpen(false)} />}
     </>
   );

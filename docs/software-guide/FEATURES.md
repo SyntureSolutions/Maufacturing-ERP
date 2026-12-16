@@ -69,7 +69,7 @@ Features are grouped the way the sidebar groups them. For each module: **what it
 
 ## C. Buy – Purchasing, receiving and payables
 
-### C1. Suppliers (`/dashboard/suppliers`)
+### C1. Suppliers (`/dashboard/vendors`)
 - Master data following the ERP Vendor Master Template: general data (two names, account group, search term, address with country, PAN/GSTIN for India or tax id/VAT number for foreign vendors), company code data (reconciliation account, payment terms and method, tolerance group, withholding tax code) and purchasing data (purchasing org, order currency, Incoterm, minimum order value, pricing schema, ordering-address and invoicing-party partners).
 - Edit and delete (`/api/suppliers/[id]`); a supplier used on POs, receipts or bills can only be made inactive.
 
@@ -197,7 +197,7 @@ Features are grouped the way the sidebar groups them. For each module: **what it
 - **Fixed assets** (tag, category, cost, salvage, useful life, accumulated depreciation, status).
 - **Receivables** with aging buckets.
 
-### H2. Vouchers (`/dashboard/vouchers`)
+### H2. Vouchers (`/dashboard/financial-accounting`)
 - Types: **Debit note, Credit note, Bank payment, Bank receipt, Cash payment, Cash receipt, Petty cash, Expense, Journal, Contra**.
 - Auto-balanced debit/credit lines, party, linked invoice (settles it), cheque/UTR, GST and **TDS**, cost centre, attachment, reconciled flag.
 - Voucher types in the approval matrix: Expense, Payment (bank/cash payments) and Credit note.

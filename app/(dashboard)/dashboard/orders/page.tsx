@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { TableShimmer } from '@/components/workspace/Shimmer';
-import { 
-  ShoppingCart, 
-  Search, 
-  Plus, 
+import {
+  ShoppingCart,
+  Search,
+  Plus,
   ChevronRight,
   RefreshCcw,
   Loader2,
@@ -55,7 +55,7 @@ export default function OrdersPage() {
 
   const filteredOrders = orders.filter(order => {
     const matchesStatus = activeStatusFilter === 'ALL' || order.status === activeStatusFilter;
-    const matchesSearch = 
+    const matchesSearch =
       order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       order.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       order.items?.some((i: any) => i.product?.name?.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -72,17 +72,17 @@ export default function OrdersPage() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'PENDING': 
+      case 'PENDING':
         return <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 border border-slate-200"><Clock className="w-3.5 h-3.5 text-slate-500" /> Pending</span>;
-      case 'ALLOCATED': 
+      case 'ALLOCATED':
         return <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 border border-blue-200"><Package className="w-3.5 h-3.5 text-blue-500" /> Allocated</span>;
-      case 'PICKED': 
+      case 'PICKED':
         return <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 border border-amber-200"><CheckCircle2 className="w-3.5 h-3.5 text-amber-600" /> Picked</span>;
-      case 'SHIPPED': 
+      case 'SHIPPED':
         return <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 border border-emerald-200"><Truck className="w-3.5 h-3.5 text-emerald-600" /> Shipped</span>;
-      case 'CANCELLED': 
+      case 'CANCELLED':
         return <span className="px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 border border-red-200"><XCircle className="w-3.5 h-3.5 text-red-500" /> Cancelled</span>;
-      default: 
+      default:
         return null;
     }
   };
@@ -98,14 +98,14 @@ export default function OrdersPage() {
           <p className="text-slate-500 mt-1">Manage bulk bicycle sales fulfillment, FEFO stock allocation, and regional shipping.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button 
+          <button
             onClick={fetchOrders}
             className="p-3 text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all shadow-sm"
             title="Refresh Orders"
           >
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button 
+          <button
             onClick={() => setIsModalOpen(true)}
             className="flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-600/20 transition-all"
           >
@@ -175,11 +175,10 @@ export default function OrdersPage() {
             <button
               key={tab.key}
               onClick={() => setActiveStatusFilter(tab.key)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                activeStatusFilter === tab.key
-                  ? 'bg-slate-900 text-white shadow-md'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${activeStatusFilter === tab.key
+                ? 'bg-slate-900 text-white shadow-md'
+                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
             >
               {tab.label}
             </button>
@@ -189,8 +188,8 @@ export default function OrdersPage() {
         {/* Search */}
         <div className="w-full md:w-80 relative group">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
-          <input 
-            type="text" 
+          <input
+            type="text"
             placeholder="Search by Order ID, Customer, or Bike..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -279,7 +278,7 @@ export default function OrdersPage() {
 
                         {/* Action */}
                         <td className="px-6 py-4 text-right">
-                          <Link 
+                          <Link
                             href={`/dashboard/orders/${order._id}`}
                             className="inline-flex items-center gap-1 text-xs font-bold bg-slate-900 hover:bg-amber-500 hover:text-slate-900 text-white px-3.5 py-2 rounded-xl transition-all shadow-sm"
                           >
@@ -303,9 +302,9 @@ export default function OrdersPage() {
         </div>
       )}
 
-      <OrderModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
+      <OrderModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
         onSuccess={fetchOrders}
       />
     </div>

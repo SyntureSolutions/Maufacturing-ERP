@@ -2,20 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import MrpPlanner from '@/components/common/MrpPlanner';
-import { 
-  Calculator, 
+import {
+  Calculator,
   PackageSearch,
-  Plus,
   RefreshCcw,
   Boxes,
   Layers,
   ShoppingCart,
   CheckCircle2,
-  Sparkles,
   AlertCircle,
-  FileSpreadsheet,
-  PackageCheck,
-  Check
 } from 'lucide-react';
 import BomList from '@/components/production/BomList';
 import { useUrlTab } from '@/components/workspace/useUrlTab';
@@ -24,7 +19,6 @@ export default function MRPPage() {
   const [mrpRuns, setMrpRuns] = useState<any[]>([]);
   const [boms, setBoms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
 
   const [activeTab, setActiveTab] = useState<'REQUIREMENTS' | 'BOM' | 'HISTORY' | 'PLANNER'>('REQUIREMENTS');
   useUrlTab(['REQUIREMENTS', 'BOM', 'HISTORY', 'PLANNER'] as const, setActiveTab);
@@ -79,13 +73,13 @@ export default function MRPPage() {
           <button onClick={fetchData} className="p-3 text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-sm transition-colors">
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('BOM')}
             className="px-4 py-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-bold rounded-xl shadow-sm transition-all flex items-center gap-2"
           >
             <PackageSearch className="w-4 h-4 text-amber-500" /> Bills of materials
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('PLANNER')}
             className="flex items-center gap-2 px-5 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-lg shadow-slate-900/20 transition-all"
           >
@@ -154,11 +148,10 @@ export default function MRPPage() {
       <div className="flex border-b border-slate-200 gap-6">
         <button
           onClick={() => setActiveTab('REQUIREMENTS')}
-          className={`pb-3 text-sm font-bold transition-all relative ${
-            activeTab === 'REQUIREMENTS'
-              ? 'text-amber-600 border-b-2 border-amber-500'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
+          className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'REQUIREMENTS'
+            ? 'text-amber-600 border-b-2 border-amber-500'
+            : 'text-slate-500 hover:text-slate-800'
+            }`}
         >
           <span className="flex items-center gap-2">
             <Boxes className="w-4 h-4" /> Requirements (latest run)
@@ -167,11 +160,10 @@ export default function MRPPage() {
 
         <button
           onClick={() => setActiveTab('BOM')}
-          className={`pb-3 text-sm font-bold transition-all relative ${
-            activeTab === 'BOM'
-              ? 'text-amber-600 border-b-2 border-amber-500'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
+          className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'BOM'
+            ? 'text-amber-600 border-b-2 border-amber-500'
+            : 'text-slate-500 hover:text-slate-800'
+            }`}
         >
           <span className="flex items-center gap-2">
             <PackageSearch className="w-4 h-4" /> Bills of Materials (BOM Catalog)
@@ -180,11 +172,10 @@ export default function MRPPage() {
 
         <button
           onClick={() => setActiveTab('HISTORY')}
-          className={`pb-3 text-sm font-bold transition-all relative ${
-            activeTab === 'HISTORY'
-              ? 'text-amber-600 border-b-2 border-amber-500'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
+          className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'HISTORY'
+            ? 'text-amber-600 border-b-2 border-amber-500'
+            : 'text-slate-500 hover:text-slate-800'
+            }`}
         >
           <span className="flex items-center gap-2">
             <Calculator className="w-4 h-4" /> MRP Engine Run History
@@ -193,11 +184,10 @@ export default function MRPPage() {
 
         <button
           onClick={() => setActiveTab('PLANNER')}
-          className={`pb-3 text-sm font-bold transition-all relative ${
-            activeTab === 'PLANNER'
-              ? 'text-amber-600 border-b-2 border-amber-500'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
+          className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'PLANNER'
+            ? 'text-amber-600 border-b-2 border-amber-500'
+            : 'text-slate-500 hover:text-slate-800'
+            }`}
         >
           Demand Planner
         </button>
@@ -325,7 +315,6 @@ export default function MRPPage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }
