@@ -32,7 +32,7 @@ describe('HSN/SAC master', () => {
     const sac = wb.addWorksheet('SAC');
     sac.addRow(['SAC_CD', 'SAC_Description']);
     sac.addRow([998314, 'IT design and development services']);
-    const xlsx = Buffer.from(await wb.xlsx.writeBuffer());
+    const xlsx = Uint8Array.from((await wb.xlsx.writeBuffer()) as unknown as Uint8Array);
 
     const check = await upload('HSN_SAC.xlsx', xlsx, true);
     expect(check.status, JSON.stringify(check.json)).toBe(200);

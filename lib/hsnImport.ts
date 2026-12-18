@@ -115,7 +115,8 @@ export async function readSpreadsheet(fileName: string, data: ArrayBuffer): Prom
   if (!/\.xlsx$/i.test(fileName)) throw new Error('Upload an Excel .xlsx file or a .csv file. (An old .xls file can be saved as .xlsx from Excel.)');
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(data as any);
+  const xlsx = wb.xlsx as unknown as { load: (buffer: ArrayBuffer) => Promise<unknown> };
+  await xlsx.load(data);
   return wb.worksheets.map(ws => {
     const rows: unknown[][] = [];
     ws.eachRow({ includeEmpty: true }, (r, n) => {
