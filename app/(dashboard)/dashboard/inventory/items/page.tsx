@@ -89,7 +89,7 @@ export default function StockByItemScreen() {
       </div>
 
       <div className="px-doc__section">
-        {error ? <div className="px-error">{error}</div> : !rows ? <TableShimmer rows={10} cols={8} /> : (
+        {error ? <div className="px-error">{error}</div> : !rows ? <TableShimmer rows={10} cols={13} /> : (
           <div className="px-table-wrap">
             <table className="px-table">
               <thead><tr>
@@ -101,6 +101,7 @@ export default function StockByItemScreen() {
                 <th className="num" title="Still to come on open purchase orders">On order</th>
                 <th className="num" title="Still to come from open work orders">In production</th>
                 <th className="num">Reorder at</th><th className="num">Value (₹)</th>
+                <th title="Date stock was last added to inventory">Last added</th>
               </tr></thead>
               <tbody>{shown.map(r => {
                 const [label, tone] = STATUS[r.status];
@@ -115,6 +116,7 @@ export default function StockByItemScreen() {
                     <td className="num"><b>{n(r.available)}</b></td><td className="num">{r.onOrder ? n(r.onOrder) : ''}</td><td className="num">{r.inProduction ? n(r.inProduction) : ''}</td>
                     <td className="num">{stockedItem && r.reorderLevel ? n(r.reorderLevel) : ''}</td>
                     <td className="num">{stockedItem && r.onHand ? (r.costMissing ? <span title={`${fmtNum(r.costMissing, 3)} ${r.uom} on batches with no cost`}>{fmtNum(r.value)} *</span> : fmtNum(r.value)) : ''}</td>
+                    <td className="px-muted">{r.lastReceipt ? fmtDate(r.lastReceipt) : '—'}</td>
                   </tr>);
               })}</tbody>
             </table>

@@ -38,7 +38,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 export async function stockByItem(productId?: string): Promise<StockRow[]> {
   const only = productId && mongoose.isValidObjectId(productId) ? new mongoose.Types.ObjectId(productId) : null;
   const match = only ? { product: only } : {};
-  const [products, all, usable, pos, wos] = await Promise.all([
+  const [products, all, usable, latestBatches, pos, wos] = await Promise.all([
     Product.find(only ? { _id: only } : {}).populate('category', 'name').lean() as Promise<any[]>,
     Batch.aggregate([
       { $match: { ...match, currentQuantity: { $gt: 0 } } },
@@ -52,12 +52,16 @@ export async function stockByItem(productId?: string): Promise<StockRow[]> {
       { $match: { ...match, ...USABLE_STOCK, currentQuantity: { $gt: 0 } } },
       { $group: { _id: '$product', usable: { $sum: '$currentQuantity' }, reserved: { $sum: { $ifNull: ['$allocatedQuantity', 0] } } } },
     ]),
+    Batch.aggregate([
+      { $match: match },
+      { $group: { _id: '$product', lastReceipt: { $max: '$createdAt' } } },
+    ]),
     PurchaseOrder.find({ status: { $in: ['PENDING_APPROVAL', 'ORDERED', 'PARTIALLY_RECEIVED'] }, ...(only ? { 'items.product': only } : {}) }).select('items').lean() as Promise<any[]>,
     WorkOrder.find({ status: { $in: ['PLANNED', 'IN_PROGRESS'] }, ...(only ? { product: only } : {}) }).select('product quantity fgReceivedQty').lean() as Promise<any[]>,
   ]);
 
   const byId = <T extends { _id: any }>(rows: T[]) => new Map(rows.map(x => [String(x._id), x]));
-  const stock = byId(all), free = byId(usable);
+  const stock = byId(all), free = byId(usable), lastMap = byId(latestBatches);
   const onOrder = new Map<string, number>(), making = new Map<string, number>();
   for (const po of pos) for (const i of po.items || []) {
     const k = String(i.product);
@@ -83,7 +87,7 @@ export async function stockByItem(productId?: string): Promise<StockRow[]> {
       onHand: r3(onHand), notUsable: r3(Math.max(0, onHand - usableQty)), reserved: r3(reserved), available: r3(available),
       onOrder: r3(onOrder.get(k) || 0), inProduction: r3(making.get(k) || 0), reorderLevel, safetyStock: p.safetyStock || 0,
       value: valued ? Math.round((s.value || 0) * 100) / 100 : 0, costMissing: valued ? r3(s.costMissing || 0) : 0,
-      batches: s.batches || 0, lastReceipt: s.lastReceipt, status,
+      batches: s.batches || 0, lastReceipt: s.lastReceipt || lastMap.get(k)?.lastReceipt, status,
     };
   }).sort((a, b) => String(a.sku).localeCompare(String(b.sku)));
 }

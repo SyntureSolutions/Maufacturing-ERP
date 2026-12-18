@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { nextDocNumber } from '@/lib/docNumber';
 
 // A bill of materials says what goes into `baseQuantity` of the product (1 pcs, 100 kg, 200 L...).
 // Component quantities are for that base quantity, in the unit chosen on the line; `unitFactor` turns them into the
@@ -35,6 +36,7 @@ export interface IRoutingStep {
 export type BomStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'OBSOLETE';
 
 export interface IBillOfMaterials extends Document {
+  bomNumber?: string;
   product: mongoose.Types.ObjectId;
   version: string;
   baseQuantity: number;
@@ -80,6 +82,7 @@ const RoutingStepSchema = new Schema<IRoutingStep>({
 
 const BillOfMaterialsSchema = new Schema<IBillOfMaterials>(
   {
+    bomNumber: { type: String, unique: true, sparse: true },
     product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
     version: { type: String, required: true },
     baseQuantity: { type: Number, default: 1, min: 0.000001 },
@@ -107,5 +110,12 @@ const BillOfMaterialsSchema = new Schema<IBillOfMaterials>(
 // one default BOM per product, and version labels do not repeat for a product
 BillOfMaterialsSchema.index({ product: 1 }, { unique: true, partialFilterExpression: { isDefault: true } });
 BillOfMaterialsSchema.index({ product: 1, version: 1 }, { unique: true });
+
+BillOfMaterialsSchema.pre('validate', async function () {
+  if (this.isNew && !this.bomNumber) {
+    const model = this.constructor as mongoose.Model<IBillOfMaterials>;
+    this.bomNumber = await nextDocNumber(model, 'BOM', 'bomNumber');
+  }
+});
 
 export default mongoose.models.BillOfMaterials || mongoose.model<IBillOfMaterials>('BillOfMaterials', BillOfMaterialsSchema);

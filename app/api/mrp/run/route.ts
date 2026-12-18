@@ -10,6 +10,21 @@ import { demoOrThrow } from '@/lib/demoMode';
 
 const ORDER_ROLES = ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'SUPPLY_CHAIN_MANAGER'];
 
+const bomRefsFromMatrix = (matrix: any[]) => matrix
+  .filter(r => r.bomId)
+  .map(r => ({ product: r.product, bom: r.bomId, ...(r.bomNumber ? { bomNumber: r.bomNumber } : {}), version: r.bomVersion }));
+
+const plannedFromMatrix = (matrix: any[], now: Date) => matrix
+  .filter(r => r.netIndentQty > 0)
+  .map(r => ({
+    product: r.product,
+    ...(r.bomId ? { bom: r.bomId, ...(r.bomNumber ? { bomNumber: r.bomNumber } : {}), bomVersion: r.bomVersion } : {}),
+    quantity: r.netIndentQty,
+    orderType: r.orderType,
+    plannedStartDate: now,
+    plannedReleaseDate: now,
+  }));
+
 // Body: { includeOrders?, includeForecast?, months?, preview?, demandInputs?: manual extra demand }
 export async function POST(req: NextRequest) {
   try {
@@ -38,7 +53,8 @@ export async function POST(req: NextRequest) {
         generatedBy: mongoose.isValidObjectId(user.id) ? user.id : '65f011111111111111111100',
         salesOrder: so._id, sourceType: 'SO_DRIVEN',
         demandInputs: so.items.map((i: any) => ({ product: i.product, quantity: i.quantity, requiredDate: so.deliveryDate || now, source: `Sales Order ${so.soNumber}` })),
-        plannedOrders: matrix.filter(r => r.netIndentQty > 0).map(r => ({ product: r.product, quantity: r.netIndentQty, orderType: r.orderType, plannedStartDate: now, plannedReleaseDate: now })),
+        plannedOrders: plannedFromMatrix(matrix, now),
+        bomRefs: bomRefsFromMatrix(matrix),
         matrix, status: 'APPROVED',
       });
       return NextResponse.json(run, { status: 201 });
@@ -59,9 +75,10 @@ export async function POST(req: NextRequest) {
       generatedBy: mongoose.isValidObjectId(user.id) ? user.id : '65f011111111111111111100',
       demandInputs: demand.map(d => ({ product: d.product, quantity: d.quantity, requiredDate: d.requiredDate, source: d.source })),
       plannedOrders: matrix.filter(r => r.netIndentQty > 0).map(r => ({
-        product: r.product, quantity: r.netIndentQty, orderType: r.orderType, plannedStartDate: now, plannedReleaseDate: now,
+        product: r.product, ...(r.bomId ? { bom: r.bomId, ...(r.bomNumber ? { bomNumber: r.bomNumber } : {}), bomVersion: r.bomVersion } : {}), quantity: r.netIndentQty, orderType: r.orderType, plannedStartDate: now, plannedReleaseDate: now,
       })),
       matrix,
+      bomRefs: bomRefsFromMatrix(matrix),
       status: 'APPROVED',
     });
     return NextResponse.json(run, { status: 201 });

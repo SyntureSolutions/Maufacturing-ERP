@@ -17,6 +17,7 @@ export interface IPurchaseIndent extends Document {
   source: 'MRP' | 'MRN_SHORTFALL' | 'MANUAL';
   mrpRun?: mongoose.Types.ObjectId;
   salesOrder?: mongoose.Types.ObjectId;
+  bomRefs?: { product?: mongoose.Types.ObjectId; bom?: mongoose.Types.ObjectId; bomNumber?: string; version?: string }[];
   category?: string;
   items: IIndentItem[];
   status: IndentStatus;
@@ -34,6 +35,12 @@ const PurchaseIndentSchema = new Schema<IPurchaseIndent>(
     source: { type: String, enum: ['MRP', 'MRN_SHORTFALL', 'MANUAL'], default: 'MANUAL' },
     mrpRun: { type: Schema.Types.ObjectId, ref: 'MRPRun' },
     salesOrder: { type: Schema.Types.ObjectId, ref: 'SalesOrder', index: true }, // customer order this indent serves
+    bomRefs: [{
+      product: { type: Schema.Types.ObjectId, ref: 'Product' },
+      bom: { type: Schema.Types.ObjectId, ref: 'BillOfMaterials' },
+      bomNumber: String,
+      version: String,
+    }],
     category: { type: String },
     items: [{
       lineNo: { type: Number, min: 1 },

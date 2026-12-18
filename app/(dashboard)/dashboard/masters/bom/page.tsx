@@ -204,6 +204,7 @@ export default function BomScreen() {
         dateOf={b => b.updatedAt}
         empty={boms ? <>No bills of materials yet.{canEdit && <> Press <b>New</b> (Ctrl+N) to add the first one.</>}</> : 'Loading…'}
         columns={[
+          { label: 'BOM No.', width: 140, value: b => b.bomNumber || '—', text: b => b.bomNumber || '' },
           { label: 'Item code', width: 140, value: b => <b>{b.product?.sku}</b>, text: b => b.product?.sku || '' },
           { label: 'Item', value: b => b.product?.name || '', text: b => b.product?.name || '' },
           { label: 'Version', width: 90, value: b => ver(b.version), text: b => String(b.version) },
@@ -229,7 +230,7 @@ export default function BomScreen() {
   const meta = <>{doc.product?.name} · makes <b>{q3(doc.baseQuantity || 1)} {uom}</b>{doc.activatedBy && <> · activated by {doc.activatedBy} on {fmtDate(doc.activatedAt)}</>}{doc.status === 'PENDING_APPROVAL' && doc.submittedBy && <> · sent by {doc.submittedBy}</>}{doc.createdBy && doc.status === 'DRAFT' && <> · drafted by {doc.createdBy}</>}</>;
 
   return (
-    <DocCard kind="Bill of Materials" number={`${doc.product?.sku || 'BOM'} · ${ver(doc.version)}`} status={pills} meta={meta}>
+    <DocCard kind="Bill of Materials" number={`${doc.bomNumber ? `${doc.bomNumber} · ` : ''}${doc.product?.sku || 'BOM'} · ${ver(doc.version)}`} status={pills} meta={meta}>
       <div className="px-doc__section" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <label className="px-muted" htmlFor="bom-version">Version</label>
         <select id="bom-version" className="px-input" style={{ width: 'auto' }} value={doc._id} onChange={e => open(e.target.value)}>

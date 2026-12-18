@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import MrpPlanner from '@/components/common/MrpPlanner';
 import {
   Calculator,
@@ -98,6 +99,13 @@ export default function MRPPage() {
       )}
 
       {/* Top Metric Cards */}
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-amber-950">
+          <span className="font-bold">Step 1: Bill of Materials (BOM) → Step 2: MRP</span>
+          <span className="text-amber-800 ml-2">MRP explodes each manufactured item&apos;s active BOM and carries that BOM reference into Work Orders and Purchase Indents.</span>
+        </div>
+        <Link href="/dashboard/masters/bom" className="btn btn-sm btn-secondary shrink-0">Create / Manage BOMs</Link>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
@@ -210,7 +218,7 @@ export default function MRPPage() {
               <table className="w-full text-left text-sm text-slate-700">
                 <thead className="border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-3">Item</th><th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Item</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">BOM ref</th>
                     <th className="px-4 py-3 text-right">Gross required</th><th className="px-4 py-3 text-right">Free stock</th><th className="px-4 py-3 text-right">On PO</th>
                     <th className="px-4 py-3 text-right">Open WOs</th><th className="px-4 py-3 text-right">Reorder level</th><th className="px-4 py-3 text-right">Net to get</th>
                     <th className="px-4 py-3 text-right">Est. purchase cost</th><th className="px-4 py-3">Order / start by</th><th className="px-4 py-3">How</th>
@@ -223,6 +231,7 @@ export default function MRPPage() {
                       <tr key={r.product} className="hover:bg-slate-50/80">
                         <td className="px-4 py-3"><div className="font-semibold text-slate-900">{r.name}</div><div className="text-xs text-slate-500 num">{r.sku}{r.category ? ` · ${r.category}` : ''}</div></td>
                         <td className="px-4 py-3 text-xs">{r.itemType}</td>
+                        <td className="px-4 py-3 text-xs">{r.bomId ? <Link href={`/dashboard/masters/bom?id=${r.bomId}`} className="font-semibold text-blue-700 hover:underline">{r.bomNumber ? `${r.bomNumber} · ` : ''}v{r.bomVersion}</Link> : r.missingBom ? <Link href="/dashboard/masters/bom?new=1" className="font-semibold text-amber-700 hover:underline">No active BOM</Link> : '—'}</td>
                         <td className="px-4 py-3 text-right num">{r.grossReq}</td><td className="px-4 py-3 text-right num">{r.inStock}</td><td className="px-4 py-3 text-right num">{r.poPipeline || ''}</td>
                         <td className="px-4 py-3 text-right num">{r.openWorkOrders || ''}</td><td className="px-4 py-3 text-right num">{r.reorderLevel || ''}</td>
                         <td className={`px-4 py-3 text-right font-bold num ${r.netIndentQty > 0 ? 'text-red-600' : 'text-emerald-600'}`}>{r.netIndentQty > 0 ? r.netIndentQty : 'Covered'}</td>
@@ -297,6 +306,7 @@ export default function MRPPage() {
                           <span className="flex items-center gap-1.5">
                             <span className={`w-2 h-2 rounded-full ${po.orderType === 'PURCHASE' ? 'bg-amber-500' : 'bg-indigo-500'}`} />
                             {po.product?.name || 'Material Item'}
+                            {(po.bomNumber || po.bomVersion) && <span className="text-[11px] text-slate-500">({po.bomNumber ? `${po.bomNumber} · ` : ''}v{po.bomVersion})</span>}
                           </span>
                           <span className="font-bold text-slate-900">
                             {po.quantity} pcs ({po.orderType})
@@ -304,6 +314,18 @@ export default function MRPPage() {
                         </li>
                       ))}
                     </ul>
+                    {Array.isArray(run.bomRefs) && run.bomRefs.length > 0 && (
+                      <div className="mt-3 pt-2 border-t border-amber-200/70">
+                        <div className="text-[11px] font-bold text-slate-600 uppercase mb-1">BOM References Used</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {run.bomRefs.map((br: any, i: number) => (
+                            <Link key={i} href={`/dashboard/masters/bom?id=${br.bom}`} className="rounded bg-white border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-blue-700 hover:underline">
+                              {br.product?.sku || 'BOM'}: {br.bomNumber ? `${br.bomNumber} · ` : ''}v{br.version}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

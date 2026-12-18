@@ -218,6 +218,7 @@ export const FLOWS: { title: string; steps: { label: string; href: string }[] }[
   },
   {
     title: 'Plan to Produce', steps: [
+      { label: 'Bill of Materials', href: '/dashboard/masters/bom' },
       { label: 'MRP', href: '/dashboard/mrp?tab=REQUIREMENTS' },
       { label: 'Work Order', href: '/dashboard/production' },
       { label: 'Material Request', href: '/dashboard/procurement?tab=MRN' },

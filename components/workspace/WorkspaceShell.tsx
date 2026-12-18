@@ -12,6 +12,7 @@ import { menuFor, leafFor, DEFAULT_FAVOURITES, type MenuNode } from '@/component
 import { canOpen, screenOf } from '@/components/layout/navigation';
 import { ToolbarProvider, useToolbarState, type ToolAction } from '@/components/workspace/toolbar';
 import { Calculator, MsgBoxProvider } from '@/components/workspace/controls';
+import PWAControls from '@/components/pwa/PWAControls';
 
 // The Prodexa workspace: a navy app bar (logo, module menu, company and financial year, tools, user), a command bar
 // for the open document, a Favourites rail on the left, and the screen itself.
@@ -121,6 +122,7 @@ function AppBar({ menu, currentModule, currentHref, company, user, onCalc, onSig
         </div>)}
       <div className="px-appbar__right">
         <span className="px-chip" title="Financial year">{financialYear()}</span>
+        <PWAControls />
         <button className="px-iconbtn" onClick={onCalc} title="Calculator" aria-label="Calculator"><CalcIcon /></button>
         <button className="px-avatar" onClick={() => setOpen(o => (o === '__user' ? null : '__user'))} title={name} aria-label="User menu">{initials || 'U'}</button>
       </div>
