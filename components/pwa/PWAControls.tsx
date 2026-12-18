@@ -1,14 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, BellRing, Download, Send, Smartphone } from 'lucide-react';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-const subscribeNoop = () => () => {};
+import { usePWAInstall } from '@/components/pwa/PWAProvider';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -23,10 +17,8 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 export default function PWAControls() {
-  const isClient = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const { isClient, isStandalone, isIOS, canPromptInstall, triggerInstallPrompt } = usePWAInstall();
   const [openPanel, setOpenPanel] = useState<'push' | 'install' | null>(null);
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
 
   const [permissionOverride, setPermissionOverride] = useState<NotificationPermission | null>(null);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
@@ -34,17 +26,6 @@ export default function PWAControls() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const wrapRef = useRef<HTMLDivElement>(null);
-
-  const isStandalone =
-    installed ||
-    (isClient &&
-      (window.matchMedia('(display-mode: standalone)').matches ||
-        Boolean((window.navigator as { standalone?: boolean }).standalone)));
-
-  const isIOS =
-    isClient &&
-    /iPad|iPhone|iPod/.test(navigator.userAgent) &&
-    !(window as unknown as { MSStream?: unknown }).MSStream;
 
   const pushSupported =
     isClient &&
@@ -56,30 +37,12 @@ export default function PWAControls() {
     permissionOverride ?? (pushSupported ? Notification.permission : 'default');
 
   useEffect(() => {
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => {
-      setDeferredPrompt(null);
-      setInstalled(true);
-      setOpenPanel(null);
-    };
-
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
-
     if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
       navigator.serviceWorker.ready
         .then(reg => reg.pushManager.getSubscription())
         .then(sub => setSubscription(sub))
         .catch(() => {});
     }
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
   }, []);
 
   useEffect(() => {
@@ -98,12 +61,8 @@ export default function PWAControls() {
   }, []);
 
   const handleInstall = async () => {
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setDeferredPrompt(null);
-      }
+    if (canPromptInstall) {
+      await triggerInstallPrompt();
       return;
     }
     setOpenPanel(p => (p === 'install' ? null : 'install'));
@@ -199,7 +158,7 @@ export default function PWAControls() {
     }
   };
 
-  const showInstallBtn = !isStandalone && (Boolean(deferredPrompt) || isIOS);
+  const showInstallBtn = !isStandalone && (canPromptInstall || isIOS);
 
   return (
     <div ref={wrapRef} className="relative flex items-center gap-1">
