@@ -23,5 +23,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|.*\\.png$).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|serwist|manifest\\.webmanifest|~offline|.*\\.(?:png|svg|ico|webp|jpg|jpeg)$).*)'],
 };
