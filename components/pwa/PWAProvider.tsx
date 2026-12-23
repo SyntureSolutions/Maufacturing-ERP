@@ -113,7 +113,7 @@ export default function PWAProvider({ children }: { children: ReactNode }) {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-3 right-3 z-[90] flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-950 shadow-md"
+            className="fixed bottom-[70px] md:bottom-3 right-3 left-3 md:left-auto z-[90] flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-950 shadow-md"
           >
             <WifiOff className="h-4 w-4 text-amber-700 shrink-0" />
             <span>Offline mode — showing cached screens. Changes require connectivity.</span>

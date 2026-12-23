@@ -6,8 +6,8 @@ import { Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '@/components/pwa/PWAProvider';
 
 const DISMISS_STORAGE_KEY = 'prodexa.pwa.installDismissedAt';
-const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const SHOW_DELAY_MS = 5500; // 5.5 seconds after page load
+const DISMISS_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000; // 2 days
+const SHOW_DELAY_MS = 3500; // 3.5 seconds after page load
 
 function wasRecentlyDismissed(): boolean {
   try {

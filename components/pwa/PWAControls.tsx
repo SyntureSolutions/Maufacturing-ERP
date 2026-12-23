@@ -192,7 +192,7 @@ export default function PWAControls() {
       </button>
 
       {openPanel === 'install' && isIOS && !isStandalone && (
-        <div className="px-drop" style={{ right: 0, width: 270, padding: 12 }}>
+        <div className="px-drop" style={{ right: 0, width: 'min(270px, calc(100vw - 24px))', padding: 12 }}>
           <div className="flex items-center gap-2 font-semibold text-[#16243f] mb-1.5">
             <Smartphone className="h-4 w-4 text-[#1a86e8]" />
             <span>Install Prodexa on iOS</span>
@@ -204,7 +204,7 @@ export default function PWAControls() {
       )}
 
       {openPanel === 'push' && (
-        <div className="px-drop" style={{ right: 0, width: 280, padding: 12 }}>
+        <div className="px-drop" style={{ right: 0, width: 'min(280px, calc(100vw - 24px))', padding: 12 }}>
           <div className="px-drop__head" style={{ padding: '0 0 6px' }}>Push Notifications</div>
           {!pushSupported ? (
             <p className="text-xs text-[#66758a]">
