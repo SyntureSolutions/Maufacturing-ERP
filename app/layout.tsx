@@ -5,6 +5,9 @@ import "./globals.css";
 import PWAProvider from "@/components/pwa/PWAProvider";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#16243f",
 };
 
