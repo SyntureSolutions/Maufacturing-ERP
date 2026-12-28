@@ -138,6 +138,24 @@ export const MENU: MenuNode[] = [
     label: 'Reports', children: [
       { label: 'Platform Analytics', href: '/dashboard/analytics' },
       { label: 'Executive Dashboard', href: '/dashboard/executive' },
+      {
+        label: 'Sales Reports', href: '/dashboard/reports/sales', children: [
+          { label: 'Sales Register', href: '/dashboard/reports/sales?tab=sales-register' },
+          { label: 'Daily Sales Report', href: '/dashboard/reports/sales?tab=daily-sales' },
+          { label: 'Date-wise Sales Register', href: '/dashboard/reports/sales?tab=date-wise' },
+          { label: 'Item-wise Sales Register', href: '/dashboard/reports/sales?tab=item-wise' },
+          { label: 'Party-wise DC Register', href: '/dashboard/reports/sales?tab=dc-party-wise' },
+          { label: 'Sales Return Register', href: '/dashboard/reports/sales?tab=sales-return' },
+        ],
+      },
+      {
+        label: 'Purchase Reports', href: '/dashboard/reports/purchase', children: [
+          { label: 'Purchase Register', href: '/dashboard/reports/purchase?tab=purchase-register' },
+          { label: 'Item-wise Purchase Register', href: '/dashboard/reports/purchase?tab=item-wise' },
+          { label: 'Date-wise Purchase Register', href: '/dashboard/reports/purchase?tab=date-wise' },
+          { label: 'Purchase Return Register', href: '/dashboard/reports/purchase?tab=purchase-return' },
+        ],
+      },
       { label: 'Management Reports', href: '/dashboard/reports' },
       { label: 'Report Builder', href: '/dashboard/bi' },
     ],

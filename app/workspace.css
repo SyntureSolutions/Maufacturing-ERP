@@ -504,3 +504,102 @@ textarea.px-input { height: auto; min-height: 110px; padding: 8px 10px; resize: 
   .px-search .px-input { max-width: none !important; width: 100%; }
   .px-units td:first-child { width: auto; }
 }
+
+/* ---------- Official Print & A4 Preview Rules ---------- */
+.px-a4-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 10mm;
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .35);
+  box-sizing: border-box;
+}
+
+.px-print-frame {
+  width: 100%;
+  border-collapse: collapse;
+}
+.px-print-frame__margin-top,
+.px-print-frame__margin-bottom {
+  display: none;
+}
+.px-print-frame__body {
+  padding: 0;
+}
+
+@media print {
+  /* Zero @page margin suppresses browser URL, date, title, and 1/1 headers/footers */
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html, body {
+    width: 210mm !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .px-print-frame__margin-top,
+  .px-print-frame__margin-bottom {
+    display: table-header-group;
+  }
+  .px-print-frame__margin-bottom {
+    display: table-footer-group;
+  }
+  .px-print-frame__spacer {
+    height: 10mm;
+    padding: 0;
+    border: 0;
+  }
+  .px-print-frame__body {
+    padding: 0 10mm;
+    border: 0;
+  }
+  .px-app,
+  .px-body,
+  .px-workspace,
+  .px-workspace--legacy,
+  .px-doc,
+  .px-table-wrap {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .px-appbar,
+  .px-commandbar,
+  .px-rail,
+  .px-bottomnav,
+  .px-drawer-backdrop,
+  .px-overlay,
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .px-table thead,
+  .print-table thead {
+    display: table-header-group;
+  }
+  .px-table tfoot,
+  .print-table tfoot {
+    display: table-row-group;
+  }
+  .px-table tr,
+  .print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

@@ -83,7 +83,7 @@ export default function InstallPromptDialog() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#16243f]/45 backdrop-blur-[2px] p-4 animate-fadeIn"
+      className="no-print fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#16243f]/45 backdrop-blur-[2px] p-4 animate-fadeIn"
       onMouseDown={e => {
         if (e.target === e.currentTarget) dismiss();
       }}
