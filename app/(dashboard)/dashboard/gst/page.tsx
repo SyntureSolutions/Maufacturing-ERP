@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useUrlTab } from '@/components/workspace/useUrlTab';
 import { 
   FileText, 
@@ -117,7 +118,21 @@ export default function GSTPage() {
           </h2>
           <p className="text-slate-500 mt-1">Automated GST calculations, Input Tax Credit (ITC) reconciliation, E-Invoices, and Return Filings (GSTR-1, GSTR-3B).</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/dashboard/reports/sales?tab=sales-tax"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-slate-700 font-semibold rounded-xl text-xs transition-all shadow-sm"
+          >
+            <Percent className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Sales Tax Summary &amp; Detail</span>
+          </Link>
+          <Link
+            href="/dashboard/reports/purchase?tab=purchase-tax"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 text-slate-700 font-semibold rounded-xl text-xs transition-all shadow-sm"
+          >
+            <Percent className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Purchase Tax Summary &amp; Detail</span>
+          </Link>
           <button onClick={fetchData} className="p-3 text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-all shadow-sm cursor-pointer" title="Refresh">
             <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>

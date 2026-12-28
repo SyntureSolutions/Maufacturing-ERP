@@ -5,6 +5,7 @@ import { verifyAuth } from '@/lib/auth';
 import { canViewInvoices } from '@/lib/accessRoles';
 import Invoice from '@/models/Invoice';
 import DeliveryChallan from '@/models/DeliveryChallan';
+import SalesOrder from '@/models/SalesOrder';
 import Voucher from '@/models/Voucher';
 import Customer from '@/models/Customer';
 import Product from '@/models/Product';
@@ -17,9 +18,12 @@ import {
   buildPartyWiseDCRegister,
   buildSalesRegister,
   buildSalesReturnRegister,
+  buildSalesTaxSummary,
+  buildSOZoomReport,
   SALES_REPORT_TYPES,
   type RawDeliveryChallan,
   type RawSalesInvoice,
+  type RawSalesOrderDoc,
   type RawSalesReturnVoucher,
   type SalesReportType,
 } from '@/lib/salesReports';
@@ -56,6 +60,9 @@ export async function GET(req: NextRequest) {
     const productId = sp.get('productId')?.trim() || '';
     const status = sp.get('status')?.trim().toUpperCase() || 'ACTIVE';
     const reason = sp.get('reason')?.trim().toUpperCase() || 'ALL';
+    const soId = sp.get('soId')?.trim() || '';
+    const supplyType = sp.get('supplyType')?.trim().toUpperCase() || 'ALL';
+    const taxRateParam = sp.get('taxRate')?.trim() || '';
     const q = sp.get('q')?.trim() || '';
 
     if (customerId && !mongoose.Types.ObjectId.isValid(customerId)) {
@@ -108,6 +115,58 @@ export async function GET(req: NextRequest) {
         sku: String(p.sku || ''),
       })),
     };
+
+    if (rawType === 'so-zoom') {
+      const soQuery: Record<string, unknown> = {
+        createdAt: { $gte: from, $lte: to },
+      };
+      if (customerId) soQuery.customer = customerId;
+      if (productId) soQuery['items.product'] = productId;
+      if (status === 'ACTIVE') soQuery.status = { $nin: ['CANCELLED', 'DRAFT'] };
+      else if (status !== 'ALL') soQuery.status = status;
+
+      const orders = (await SalesOrder.find(soQuery)
+        .populate('customer', 'name code gstin city address phone email')
+        .populate('items.product', 'name sku uom hsnCode')
+        .sort({ createdAt: -1, soNumber: -1 })
+        .lean()) as unknown as RawSalesOrderDoc[];
+
+      const soIds = orders.map(o => o._id);
+      const soNumbers = orders.map(o => o.soNumber).filter(Boolean);
+      const soFilter =
+        soIds.length || soNumbers.length
+          ? { $or: [...(soIds.length ? [{ salesOrder: { $in: soIds } }] : []), ...(soNumbers.length ? [{ soNumber: { $in: soNumbers } }] : [])] }
+          : null;
+
+      const [challansForSos, invoicesForSos] = soFilter
+        ? await Promise.all([
+            DeliveryChallan.find({ ...soFilter, status: { $ne: 'CANCELLED' } })
+              .select('number date salesOrder soNumber status vehicleNo')
+              .sort({ date: -1 })
+              .lean() as unknown as Promise<(RawDeliveryChallan & { salesOrder?: unknown })[]>,
+            Invoice.find({ type: 'SALES', status: { $ne: 'CANCELLED' }, ...soFilter })
+              .select('invoiceNumber date salesOrder soNumber totalAmount status')
+              .sort({ date: -1 })
+              .lean() as unknown as Promise<(RawSalesInvoice & { salesOrder?: unknown })[]>,
+          ])
+        : [[], []];
+
+      const result = buildSOZoomReport(orders, challansForSos, invoicesForSos, {
+        productId: productId || undefined,
+        q,
+        soId: soId || undefined,
+      });
+
+      return NextResponse.json({
+        type: rawType,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        ...result,
+        filterOptions,
+        company,
+        generatedBy,
+      });
+    }
 
     if (rawType === 'dc-party-wise') {
       const dcQuery: Record<string, unknown> = {
@@ -201,6 +260,23 @@ export async function GET(req: NextRequest) {
       payload = buildDailySalesReport(invoices, q);
     } else if (rawType === 'date-wise') {
       payload = buildDateWiseSalesRegister(invoices, q);
+    } else if (rawType === 'sales-tax') {
+      const cnQuery: Record<string, unknown> = {
+        type: 'CREDIT_NOTE',
+        status: 'POSTED',
+        date: { $gte: from, $lte: to },
+      };
+      if (customerId) cnQuery.partyId = customerId;
+      const creditNotes = (await Voucher.find(cnQuery)
+        .sort({ date: -1, number: -1 })
+        .lean()) as unknown as RawSalesReturnVoucher[];
+      const parsedTaxRate = taxRateParam !== '' && taxRateParam !== 'ALL' ? Number(taxRateParam) : undefined;
+      payload = buildSalesTaxSummary(invoices, creditNotes, {
+        productId: productId || undefined,
+        taxRate: parsedTaxRate,
+        supplyType,
+        q,
+      });
     } else {
       payload = buildItemWiseSalesRegister(invoices, { productId: productId || undefined, q });
     }

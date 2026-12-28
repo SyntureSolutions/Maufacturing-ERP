@@ -39,6 +39,9 @@ import {
   type SalesRegisterRow,
   type SalesReportType,
   type SalesReturnRow,
+  type SalesTaxDetailLine,
+  type SalesTaxSummaryRow,
+  type SOZoomRow,
 } from '@/lib/salesReports';
 
 interface FilterOption {
@@ -53,6 +56,8 @@ interface ReportResponse {
   from: string;
   to: string;
   rows: unknown[];
+  detailRows?: SalesTaxDetailLine[];
+  selectedSo?: SOZoomRow | null;
   summary: Record<string, number>;
   filterOptions?: {
     customers: FilterOption[];
@@ -97,9 +102,9 @@ function daysAgoIso(days: number): string {
 }
 
 function statusPillClass(status: string): string {
-  if (status === 'PAID' || status === 'INVOICED' || status === 'POSTED') return 'px-pill px-pill--ok';
-  if (status === 'ISSUED' || status === 'PARTIAL') return 'px-pill px-pill--info';
-  if (status === 'CANCELLED' || status === 'VOIDED') return 'px-pill px-pill--bad';
+  if (status === 'PAID' || status === 'INVOICED' || status === 'POSTED' || status === 'FULFILLED') return 'px-pill px-pill--ok';
+  if (status === 'ISSUED' || status === 'PARTIAL' || status === 'APPROVED' || status === 'IN_FULFILLMENT') return 'px-pill px-pill--info';
+  if (status === 'CANCELLED' || status === 'VOIDED' || status === 'ON_HOLD') return 'px-pill px-pill--bad';
   return 'px-pill px-pill--warn';
 }
 
@@ -124,6 +129,7 @@ function SalesReportsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rep = resolveTab(searchParams.get('tab'));
+  const urlSoId = searchParams.get('soId') || '';
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [from, setFrom] = useState<string>(() => currentFyStart());
@@ -132,6 +138,10 @@ function SalesReportsContent() {
   const [productId, setProductId] = useState('');
   const [statusByTab, setStatusByTab] = useState<Partial<Record<SalesReportType, string>>>({});
   const [reason, setReason] = useState('ALL');
+  const [supplyType, setSupplyType] = useState('ALL');
+  const [taxRate, setTaxRate] = useState('ALL');
+  const [taxView, setTaxView] = useState<'BOTH' | 'SUMMARY' | 'DETAIL'>('BOTH');
+  const [selectedTaxSlabKey, setSelectedTaxSlabKey] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -143,14 +153,19 @@ function SalesReportsContent() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewStamp, setPreviewStamp] = useState('');
 
+  const selectedSoId = urlSoId;
   const status = statusByTab[rep] || 'ACTIVE';
   const setStatus = (next: string) => setStatusByTab(prev => ({ ...prev, [rep]: next }));
 
-  const selectTab = (next: SalesReportType) => {
+  const selectTab = (next: SalesReportType, extraQuery = '') => {
     setExpanded({});
     setSort(null);
     setLoading(true);
-    router.replace(`/dashboard/reports/sales?tab=${next}`, { scroll: false });
+    router.replace(`/dashboard/reports/sales?tab=${next}${extraQuery}`, { scroll: false });
+  };
+
+  const openSoZoom = (soIdOrNo: string) => {
+    selectTab('so-zoom', soIdOrNo ? `&soId=${encodeURIComponent(soIdOrNo)}` : '');
   };
 
   const load = useCallback(() => {
@@ -167,8 +182,11 @@ function SalesReportsContent() {
       status,
     });
     if (customerId) sp.set('customerId', customerId);
-    if (productId && (rep === 'sales-register' || rep === 'item-wise' || rep === 'sales-return')) sp.set('productId', productId);
+    if (productId && (rep === 'sales-register' || rep === 'item-wise' || rep === 'sales-return' || rep === 'so-zoom' || rep === 'sales-tax')) sp.set('productId', productId);
     if (rep === 'sales-return' && reason !== 'ALL') sp.set('reason', reason);
+    if (rep === 'so-zoom' && selectedSoId) sp.set('soId', selectedSoId);
+    if (rep === 'sales-tax' && supplyType !== 'ALL') sp.set('supplyType', supplyType);
+    if (rep === 'sales-tax' && taxRate !== 'ALL') sp.set('taxRate', taxRate);
     if (q.trim()) sp.set('q', q.trim());
 
     fetch(`/api/reports/sales?${sp.toString()}`, { cache: 'no-store' })
@@ -194,7 +212,7 @@ function SalesReportsContent() {
     return () => {
       cancelled = true;
     };
-  }, [rep, from, to, customerId, productId, status, reason, q, reloadTick]);
+  }, [rep, from, to, customerId, productId, status, reason, selectedSoId, supplyType, taxRate, q, reloadTick]);
 
   const activeMeta = SALES_REPORT_TYPES.find(t => t.id === rep) || SALES_REPORT_TYPES[0];
   const customers = data?.filterOptions?.customers || [];
@@ -275,6 +293,21 @@ function SalesReportsContent() {
         ['SKU', 'Item Name', 'HSN', 'UOM', 'Invoices (Freq)', 'Total Qty', 'Min Rate', 'Max Rate', 'Avg Rate', 'Taxable Value', 'Total Tax', 'Total Amount', 'Revenue Share %', 'Last Sold'],
         rows.map(r => [r.sku, r.itemName, r.hsnCode, r.uom, r.invoiceCount, r.totalQuantity, r.minRate, r.maxRate, r.avgRate, r.taxableValue, r.taxAmount, r.totalAmount, r.sharePct, r.lastSoldDate])
       );
+    } else if (rep === 'so-zoom') {
+      const so = data.selectedSo;
+      if (!so) return;
+      downloadCsv(
+        `so-zoom-${so.soNumber}-${stamp}`,
+        ['SO No', 'Order Date', 'Delivery Date', 'Status', 'Customer', 'GSTIN', 'Customer PO', 'Linked DCs', 'Linked Invoices', 'Line No', 'SKU', 'Item', 'HSN', 'UOM', 'Req Date', 'Ordered Qty', 'Dispatched Qty', 'Invoiced Qty', 'Pending Dispatch Qty', 'Fulfillment %', 'Rate', 'Line Total'],
+        so.items.map(it => [so.soNumber, so.orderDate, so.deliveryDate, so.status, so.customerName, so.customerGstin, so.customerPoNumber, so.dcNumbers, so.invoiceNumbers, it.lineNo, it.sku, it.itemName, it.hsnCode, it.uom, it.requiredDeliveryDate, it.orderedQty, it.dispatchedQty, it.invoicedQty, it.pendingDispatchQty, it.fulfillmentPct, it.unitPrice, it.totalPrice])
+      );
+    } else if (rep === 'sales-tax') {
+      const detail = data.detailRows || [];
+      downloadCsv(
+        `sales-tax-detail-${stamp}`,
+        ['Tax Category', 'GST Rate %', 'Date', 'Invoice No', 'Customer', 'GSTIN', 'SKU', 'Item', 'HSN', 'Qty', 'UOM', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total Output Tax', 'Line Total', 'Status'],
+        detail.map(d => [d.taxCategory, d.gstRate, d.date, d.invoiceNumber, d.customerName, d.customerGstin, d.sku, d.itemName, d.hsnCode, d.quantity, d.uom, d.taxableValue, d.cgstAmount, d.sgstAmount, d.igstAmount, d.totalTax, d.totalAmount, d.status])
+      );
     } else if (rep === 'sales-return') {
       const rows = sortedRows as unknown as SalesReturnRow[];
       downloadCsv(
@@ -301,7 +334,11 @@ function SalesReportsContent() {
   const activeCustomerLabel = customerId ? customers.find(c => c._id === customerId)?.name : undefined;
   const activeProductLabel = productId ? products.find(p => p._id === productId)?.name : undefined;
   const statusLabels: Record<string, string> = {
-    ACTIVE: rep === 'dc-party-wise' ? 'Active (Excl. Cancelled)' : rep === 'sales-return' ? 'Posted (Active)' : 'Posted (Excl. Draft/Cancelled)',
+    ACTIVE: rep === 'dc-party-wise' ? 'Active (Excl. Cancelled)' : rep === 'sales-return' ? 'Posted (Active)' : rep === 'so-zoom' ? 'Active SOs (Excl. Draft/Cancelled)' : 'Posted (Excl. Draft/Cancelled)',
+    APPROVED: 'Approved',
+    IN_FULFILLMENT: 'In Fulfillment',
+    FULFILLED: 'Fulfilled',
+    ON_HOLD: 'On Hold',
     ISSUED: 'Issued',
     PARTIAL: 'Partial Paid',
     PAID: 'Paid',
@@ -354,7 +391,9 @@ function SalesReportsContent() {
           company={data.company}
           generatedBy={data.generatedBy}
           generatedAt={previewStamp || undefined}
+          selectedSo={data.selectedSo}
           rows={sortedRows}
+          detailRows={data.detailRows}
           summary={summary}
         />
       )}
@@ -417,7 +456,9 @@ function SalesReportsContent() {
                   company={data.company}
                   generatedBy={data.generatedBy}
                   generatedAt={previewStamp}
+                  selectedSo={data.selectedSo}
                   rows={sortedRows}
+                  detailRows={data.detailRows}
                   summary={summary}
                 />
               </div>
@@ -519,7 +560,7 @@ function SalesReportsContent() {
               ))}
             </select>
 
-            {(rep === 'sales-register' || rep === 'item-wise' || rep === 'sales-return') && (
+            {(rep === 'sales-register' || rep === 'item-wise' || rep === 'sales-return' || rep === 'so-zoom' || rep === 'sales-tax') && (
               <select
                 className="px-input"
                 style={{ width: 'auto', minWidth: 180, maxWidth: 260 }}
@@ -534,6 +575,37 @@ function SalesReportsContent() {
                   </option>
                 ))}
               </select>
+            )}
+
+            {rep === 'sales-tax' && (
+              <>
+                <select
+                  className="px-input"
+                  style={{ width: 'auto', minWidth: 175 }}
+                  aria-label="Filter by supply type"
+                  value={supplyType}
+                  onChange={e => setSupplyType(e.target.value)}
+                >
+                  <option value="ALL">All Supply Types</option>
+                  <option value="INTRA_STATE">Intra-State (CGST + SGST)</option>
+                  <option value="INTER_STATE">Inter-State (IGST)</option>
+                  <option value="ZERO_EXEMPT">0% / Exempt / Nil-Rated</option>
+                </select>
+                <select
+                  className="px-input"
+                  style={{ width: 'auto', minWidth: 130 }}
+                  aria-label="Filter by GST rate"
+                  value={taxRate}
+                  onChange={e => setTaxRate(e.target.value)}
+                >
+                  <option value="ALL">All GST Rates</option>
+                  <option value="28">28% GST</option>
+                  <option value="18">18% GST</option>
+                  <option value="12">12% GST</option>
+                  <option value="5">5% GST</option>
+                  <option value="0">0% Exempt</option>
+                </select>
+              </>
             )}
 
             {rep === 'sales-return' && (
@@ -575,6 +647,17 @@ function SalesReportsContent() {
                   <option value="VOIDED">Voided</option>
                   <option value="ALL">All Statuses</option>
                 </>
+              ) : rep === 'so-zoom' ? (
+                <>
+                  <option value="ACTIVE">Active SOs (Excl. Draft/Cancelled)</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="IN_FULFILLMENT">In Fulfillment</option>
+                  <option value="FULFILLED">Fulfilled</option>
+                  <option value="ON_HOLD">On Hold</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="CANCELLED">Cancelled</option>
+                  <option value="ALL">All Statuses</option>
+                </>
               ) : (
                 <>
                   <option value="ACTIVE">Posted (Excl. Draft/Cancelled)</option>
@@ -600,7 +683,7 @@ function SalesReportsContent() {
               />
             </div>
 
-            {(customerId || productId || q || status !== 'ACTIVE' || (rep === 'sales-return' && reason !== 'ALL')) && (
+            {(customerId || productId || q || status !== 'ACTIVE' || (rep === 'sales-return' && reason !== 'ALL') || (rep === 'so-zoom' && selectedSoId) || (rep === 'sales-tax' && (supplyType !== 'ALL' || taxRate !== 'ALL' || selectedTaxSlabKey))) && (
               <button
                 type="button"
                 className="px-btn"
@@ -609,7 +692,11 @@ function SalesReportsContent() {
                   setProductId('');
                   setStatus('ACTIVE');
                   setReason('ALL');
+                  setSupplyType('ALL');
+                  setTaxRate('ALL');
+                  setSelectedTaxSlabKey(null);
                   setQ('');
+                  if (selectedSoId) selectTab(rep);
                 }}
               >
                 Reset
@@ -620,7 +707,32 @@ function SalesReportsContent() {
 
         {/* Summary KPI Tiles */}
         <div className="px-doc__section">
-          {rep === 'dc-party-wise' ? (
+          {rep === 'so-zoom' ? (
+            <div className="px-tiles">
+              <div className="px-tile">
+                <div className="px-tile__label">Matching SOs</div>
+                <div className="px-tile__value">{summary.soCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Order Lines</div>
+                <div className="px-tile__value">{data?.selectedSo?.itemCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Ordered / Disp</div>
+                <div className="px-tile__value">
+                  {qtyFmt(data?.selectedSo?.orderedQty)} / {qtyFmt(data?.selectedSo?.dispatchedQty)}
+                </div>
+              </div>
+              <div className="px-tile px-tile--warn">
+                <div className="px-tile__label">Pending Dispatch</div>
+                <div className="px-tile__value">{qtyFmt(data?.selectedSo?.pendingDispatchQty)}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Order Total</div>
+                <div className="px-tile__value">₹{inr(data?.selectedSo?.totalAmount)}</div>
+              </div>
+            </div>
+          ) : rep === 'dc-party-wise' ? (
             <div className="px-tiles">
               <div className="px-tile">
                 <div className="px-tile__label">Parties Dispatched</div>
@@ -666,6 +778,29 @@ function SalesReportsContent() {
               <div className="px-tile px-tile--bad">
                 <div className="px-tile__label">Total Credit Impact</div>
                 <div className="px-tile__value">₹{inr(summary.totalAmount)}</div>
+              </div>
+            </div>
+          ) : rep === 'sales-tax' ? (
+            <div className="px-tiles">
+              <div className="px-tile">
+                <div className="px-tile__label">Tax Categories</div>
+                <div className="px-tile__value">{summary.slabCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Invoices</div>
+                <div className="px-tile__value">{summary.invoiceCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Taxable Sales</div>
+                <div className="px-tile__value">₹{inr(summary.taxableValue)}</div>
+              </div>
+              <div className="px-tile px-tile--info">
+                <div className="px-tile__label">Total Output GST</div>
+                <div className="px-tile__value">₹{inr(summary.totalTax)}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Net Output Tax</div>
+                <div className="px-tile__value">₹{inr(summary.netOutputTax ?? summary.totalTax)}</div>
               </div>
             </div>
           ) : (
@@ -1089,6 +1224,172 @@ function SalesReportsContent() {
               </div>
             )}
 
+            {/* 4b. SALES ORDER ZOOM-IN */}
+            {rep === 'so-zoom' && (() => {
+              const soList = sortedRows as unknown as SOZoomRow[];
+              const so = data.selectedSo;
+              return (
+                <div className="space-y-4">
+                  {/* SO Selector Strip */}
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--px-line)] bg-[#f8fafc] p-3">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[var(--px-muted)]">
+                      Inspect Sales Order:
+                    </label>
+                    <select
+                      className="px-input"
+                      style={{ width: 'auto', minWidth: 280, maxWidth: 460 }}
+                      aria-label="Select Sales Order to zoom in"
+                      value={so?.soId || ''}
+                      onChange={e => openSoZoom(e.target.value)}
+                    >
+                      {soList.map(s => (
+                        <option key={s.soId} value={s.soId}>
+                          {s.soNumber} · {fmtDate(s.orderDate)} · {s.customerName} (₹{inr(s.totalAmount)})
+                        </option>
+                      ))}
+                      {!soList.length && <option value="">No Sales Orders available</option>}
+                    </select>
+                    <span className="text-xs text-[var(--px-muted)]">
+                      {soList.length} matching order{soList.length === 1 ? '' : 's'} in range
+                    </span>
+                  </div>
+
+                  {so ? (
+                    <>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="rounded-lg border border-[var(--px-line)] bg-white p-3.5 space-y-1.5 text-xs">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--px-muted)]">
+                            Customer Information
+                          </div>
+                          <div className="text-sm font-bold text-[var(--px-navy)]">
+                            {so.customerName} {so.customerCode ? `(${so.customerCode})` : ''}
+                          </div>
+                          {so.customerGstin && <div><strong>GSTIN:</strong> {so.customerGstin}</div>}
+                          {(so.customerAddress || so.customerCity) && (
+                            <div className="text-[var(--px-muted)]">
+                              {[so.customerAddress, so.customerCity].filter(Boolean).join(', ')}
+                            </div>
+                          )}
+                          {(so.customerPhone || so.customerEmail) && (
+                            <div className="text-[var(--px-muted)]">
+                              {[so.customerPhone, so.customerEmail].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
+                          {so.terms && (
+                            <div className="pt-1 text-[var(--px-muted)]"><strong>Terms:</strong> {so.terms}</div>
+                          )}
+                        </div>
+
+                        <div className="rounded-lg border border-[var(--px-line)] bg-white p-3.5 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--px-muted)]">
+                              Order &amp; Fulfillment Summary
+                            </span>
+                            <span className={statusPillClass(so.status)}>{so.status}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                            <div><strong>SO No:</strong> {so.soNumber}</div>
+                            <div><strong>Order Date:</strong> {fmtDate(so.orderDate)}</div>
+                            <div><strong>Delivery Date:</strong> {fmtDate(so.deliveryDate)}</div>
+                            <div><strong>Fulfillment:</strong> {so.fulfillmentPct.toFixed(1)}%</div>
+                            <div><strong>Customer PO:</strong> {so.customerPoNumber || '—'}</div>
+                            <div><strong>Invoice Status:</strong> {so.taxInvoiceStatus}</div>
+                            <div><strong>Quotation Ref:</strong> {so.quotationRef || '—'}</div>
+                            <div><strong>Proforma Ref:</strong> {so.proformaNumber || '—'}</div>
+                          </div>
+                          {so.dcRefs.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-1">
+                              <strong className="mr-1">Delivery Challans:</strong>
+                              {so.dcRefs.map(d => (
+                                <span key={d.dcId} className="px-tag">
+                                  {d.dcNumber} ({d.status})
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {so.invoiceRefs.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              <strong className="mr-1">Tax Invoices:</strong>
+                              {so.invoiceRefs.map(inv => (
+                                <span key={inv.invoiceId} className="px-pill px-pill--ok">
+                                  {inv.invoiceNumber} · ₹{inr(inv.totalAmount)} ({inv.status})
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="px-table-wrap" style={{ maxHeight: '54vh' }}>
+                        <table className="px-table">
+                          <thead>
+                            <tr>
+                              <th>Line</th>
+                              <th>Product / SKU</th>
+                              <th>HSN</th>
+                              <th>Req Date</th>
+                              <th className="num">Ordered</th>
+                              <th className="num">Dispatched</th>
+                              <th className="num">Invoiced</th>
+                              <th className="num">Pending</th>
+                              <th className="num">Fill %</th>
+                              <th className="num">Rate</th>
+                              <th className="num">Line Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {so.items.map(it => (
+                              <tr key={it.lineNo}>
+                                <td>{it.lineNo}</td>
+                                <td>
+                                  <div className="px-item">
+                                    <span className="font-semibold text-[var(--px-navy)]">{it.itemName}</span>
+                                    {it.sku && <small>{it.sku}</small>}
+                                  </div>
+                                </td>
+                                <td>{it.hsnCode || '—'}</td>
+                                <td>{fmtDate(it.requiredDeliveryDate)}</td>
+                                <td className="num font-semibold">{qtyFmt(it.orderedQty)} {it.uom}</td>
+                                <td className="num">{qtyFmt(it.dispatchedQty)}</td>
+                                <td className="num">{qtyFmt(it.invoicedQty)}</td>
+                                <td className={`num ${it.pendingDispatchQty > 0 ? 'font-semibold text-[var(--px-warn)]' : ''}`}>
+                                  {it.pendingDispatchQty > 0 ? qtyFmt(it.pendingDispatchQty) : '—'}
+                                </td>
+                                <td className="num">{it.fulfillmentPct.toFixed(1)}%</td>
+                                <td className="num">
+                                  ₹{inr(it.unitPrice)}
+                                  {it.discountPercent > 0 && (
+                                    <div className="text-[10.5px] text-[var(--px-muted)]">-{it.discountPercent}%</div>
+                                  )}
+                                </td>
+                                <td className="num font-semibold">₹{inr(it.totalPrice)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          {so.items.length > 0 && (
+                            <tfoot>
+                              <tr className="px-list__total">
+                                <td colSpan={4}>Total ({so.itemCount} lines)</td>
+                                <td className="num">{qtyFmt(so.orderedQty)}</td>
+                                <td className="num">{qtyFmt(so.dispatchedQty)}</td>
+                                <td className="num">{qtyFmt(so.invoicedQty)}</td>
+                                <td className="num">{qtyFmt(so.pendingDispatchQty)}</td>
+                                <td />
+                                <td />
+                                <td className="num">₹{inr(so.totalAmount)}</td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="px-empty">No Sales Order found for the selected filters.</div>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* 5. PARTY-WISE DELIVERY CHALLAN REGISTER */}
             {rep === 'dc-party-wise' && (
               <div className="px-table-wrap" style={{ maxHeight: '62vh' }}>
@@ -1327,6 +1628,209 @@ function SalesReportsContent() {
                 </table>
               </div>
             )}
+
+            {/* 7. SALES TAX SUMMARY & DETAIL */}
+            {rep === 'sales-tax' && (() => {
+              const summaryRows = sortedRows as unknown as SalesTaxSummaryRow[];
+              const allDetails = data.detailRows || [];
+              const visibleDetails = selectedTaxSlabKey
+                ? allDetails.filter(d => `${d.supplyType}|${d.gstRate}` === selectedTaxSlabKey)
+                : allDetails;
+
+              return (
+                <div className="space-y-4">
+                  {/* View Toggle + Summary CSV */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="px-seg" role="group" aria-label="Sales tax view mode">
+                      <button type="button" className={taxView === 'BOTH' ? 'is-on' : ''} onClick={() => setTaxView('BOTH')}>
+                        Summary + Detail
+                      </button>
+                      <button type="button" className={taxView === 'SUMMARY' ? 'is-on' : ''} onClick={() => setTaxView('SUMMARY')}>
+                        Summary Only
+                      </button>
+                      <button type="button" className={taxView === 'DETAIL' ? 'is-on' : ''} onClick={() => setTaxView('DETAIL')}>
+                        Detail Only ({visibleDetails.length})
+                      </button>
+                    </div>
+                    {summaryRows.length > 0 && (
+                      <button
+                        type="button"
+                        className="px-btn"
+                        onClick={() => {
+                          downloadCsv(
+                            `sales-tax-summary-${from}_to_${to}`,
+                            ['Tax Category', 'Supply Type', 'GST Rate %', 'Invoices', 'Lines', 'Customers', 'HSN Count', 'Total Qty', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total Output Tax', 'Gross Value', 'Tax Share %'],
+                            summaryRows.map(r => [r.categoryLabel, r.supplyTypeLabel, r.gstRate, r.invoiceCount, r.lineCount, r.customerCount, r.hsnCount, r.totalQuantity, r.taxableValue, r.cgstAmount, r.sgstAmount, r.igstAmount, r.totalTax, r.totalAmount, r.shareOfTaxPct])
+                          );
+                        }}
+                      >
+                        <Download />
+                        <span>Export Summary CSV</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* A. TAX SUMMARY */}
+                  {(taxView === 'BOTH' || taxView === 'SUMMARY') && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="px-section-title" style={{ margin: 0 }}>
+                          A. Tax Summary (Grouped by Category &amp; Rate)
+                        </h2>
+                        {selectedTaxSlabKey && (
+                          <button type="button" className="px-btn" onClick={() => setSelectedTaxSlabKey(null)}>
+                            Show All Slabs in Detail
+                          </button>
+                        )}
+                      </div>
+                      <div className="px-table-wrap">
+                        <table className="px-table">
+                          <thead>
+                            <tr>
+                              <th className="px-list__th" onClick={() => toggleSort('gstRate')}>Tax Category / Rate {renderSortIcon('gstRate')}</th>
+                              <th className="px-list__th" onClick={() => toggleSort('supplyTypeLabel')}>Supply Type {renderSortIcon('supplyTypeLabel')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('invoiceCount')}>Invoices {renderSortIcon('invoiceCount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('lineCount')}>Lines {renderSortIcon('lineCount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('taxableValue')}>Taxable Value {renderSortIcon('taxableValue')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('cgstAmount')}>CGST {renderSortIcon('cgstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('sgstAmount')}>SGST {renderSortIcon('sgstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('igstAmount')}>IGST {renderSortIcon('igstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('totalTax')}>Total Tax {renderSortIcon('totalTax')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('totalAmount')}>Gross Value {renderSortIcon('totalAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('shareOfTaxPct')}>Tax Share % {renderSortIcon('shareOfTaxPct')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {summaryRows.map(r => {
+                              const isSelected = selectedTaxSlabKey === r.key;
+                              return (
+                                <tr
+                                  key={r.key}
+                                  className={`is-link ${isSelected ? 'is-selected' : ''}`}
+                                  onClick={() => setSelectedTaxSlabKey(prev => (prev === r.key ? null : r.key))}
+                                  title="Click to filter Detail table to this tax category"
+                                >
+                                  <td className="font-semibold text-[var(--px-navy)]">{r.categoryLabel}</td>
+                                  <td>{r.supplyTypeLabel}</td>
+                                  <td className="num">{r.invoiceCount}</td>
+                                  <td className="num">{r.lineCount}</td>
+                                  <td className="num">₹{inr(r.taxableValue)}</td>
+                                  <td className="num">₹{inr(r.cgstAmount)}</td>
+                                  <td className="num">₹{inr(r.sgstAmount)}</td>
+                                  <td className="num">₹{inr(r.igstAmount)}</td>
+                                  <td className="num font-bold text-[var(--px-navy)]">₹{inr(r.totalTax)}</td>
+                                  <td className="num font-semibold">₹{inr(r.totalAmount)}</td>
+                                  <td className="num">{r.shareOfTaxPct.toFixed(1)}%</td>
+                                </tr>
+                              );
+                            })}
+                            {!summaryRows.length && (
+                              <tr>
+                                <td colSpan={11} className="px-empty">No sales tax categories found for the selected filters.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                          {summaryRows.length > 0 && (
+                            <tfoot>
+                              <tr className="px-list__total">
+                                <td colSpan={2}>Total ({summary.slabCount} categories)</td>
+                                <td className="num">{summary.invoiceCount}</td>
+                                <td className="num">{summary.lineCount}</td>
+                                <td className="num">₹{inr(summary.taxableValue)}</td>
+                                <td className="num">₹{inr(summary.cgstAmount)}</td>
+                                <td className="num">₹{inr(summary.sgstAmount)}</td>
+                                <td className="num">₹{inr(summary.igstAmount)}</td>
+                                <td className="num">₹{inr(summary.totalTax)}</td>
+                                <td className="num">₹{inr(summary.totalAmount)}</td>
+                                <td className="num">100.0%</td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+
+                      {(summary.creditNoteTax > 0 || summary.tcsAmount > 0) && (
+                        <div className="rounded-lg border border-[var(--px-line)] bg-[#f8fafc] px-3.5 py-2 text-xs text-[var(--px-ink)] flex flex-wrap gap-4">
+                          {summary.creditNoteTax > 0 && (
+                            <span>
+                              Posted Credit Note Tax Reversal: <strong>-₹{inr(summary.creditNoteTax)}</strong> (Taxable: ₹{inr(summary.creditNoteTaxable)}) ·{' '}
+                              Net Output Tax Payable: <strong className="text-[var(--px-navy)]">₹{inr(summary.netOutputTax)}</strong>
+                            </span>
+                          )}
+                          {summary.tcsAmount > 0 && (
+                            <span>TCS Collected u/s 206C: <strong>₹{inr(summary.tcsAmount)}</strong></span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* B. SALES TAX DETAIL */}
+                  {(taxView === 'BOTH' || taxView === 'DETAIL') && (
+                    <div className="space-y-2">
+                      <h2 className="px-section-title" style={{ margin: 0 }}>
+                        B. Sales Tax Detail Register ({visibleDetails.length} entries)
+                      </h2>
+                      <div className="px-table-wrap" style={{ maxHeight: '56vh' }}>
+                        <table className="px-table">
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Invoice No</th>
+                              <th>Customer</th>
+                              <th>Item / HSN</th>
+                              <th>Tax Category</th>
+                              <th className="num">Qty</th>
+                              <th className="num">Taxable</th>
+                              <th className="num">CGST</th>
+                              <th className="num">SGST</th>
+                              <th className="num">IGST</th>
+                              <th className="num">Total Tax</th>
+                              <th className="num">Total</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {visibleDetails.map(d => (
+                              <tr key={d.rowId}>
+                                <td>{fmtDate(d.date)}</td>
+                                <td className="font-semibold text-[var(--px-navy)]">{d.invoiceNumber}</td>
+                                <td>
+                                  <div className="px-item">
+                                    <span>{d.customerName}</span>
+                                    {d.customerGstin && <small>{d.customerGstin}</small>}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div className="px-item">
+                                    <span>{d.itemName}</span>
+                                    {(d.sku || d.hsnCode) && <small>{[d.sku, d.hsnCode ? `HSN ${d.hsnCode}` : ''].filter(Boolean).join(' · ')}</small>}
+                                  </div>
+                                </td>
+                                <td>{d.taxCategory}</td>
+                                <td className="num">{qtyFmt(d.quantity)} {d.uom}</td>
+                                <td className="num">₹{inr(d.taxableValue)}</td>
+                                <td className="num">₹{inr(d.cgstAmount)}</td>
+                                <td className="num">₹{inr(d.sgstAmount)}</td>
+                                <td className="num">₹{inr(d.igstAmount)}</td>
+                                <td className="num font-semibold text-[var(--px-navy)]">₹{inr(d.totalTax)}</td>
+                                <td className="num font-semibold">₹{inr(d.totalAmount)}</td>
+                                <td><span className={statusPillClass(d.status)}>{d.status}</span></td>
+                              </tr>
+                            ))}
+                            {!visibleDetails.length && (
+                              <tr>
+                                <td colSpan={13} className="px-empty">No sales tax line entries found for the selected criteria.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
       </section>

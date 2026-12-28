@@ -3,8 +3,10 @@ export type SalesReportType =
   | 'daily-sales'
   | 'date-wise'
   | 'item-wise'
+  | 'so-zoom'
   | 'dc-party-wise'
-  | 'sales-return';
+  | 'sales-return'
+  | 'sales-tax';
 
 export const SALES_REPORT_TYPES: { id: SalesReportType; label: string; shortLabel: string; description: string }[] = [
   {
@@ -32,6 +34,12 @@ export const SALES_REPORT_TYPES: { id: SalesReportType; label: string; shortLabe
     description: 'Product-grouped quantities sold, rates, taxable values, taxes, and sales frequency to identify top demand items.',
   },
   {
+    id: 'so-zoom',
+    label: 'Sales Order Zoom-In',
+    shortLabel: 'SO Zoom-In',
+    description: 'Detailed inspection of an individual sales order with customer info, line items, ordered vs dispatched vs invoiced quantities, and linked DCs/invoices.',
+  },
+  {
     id: 'dc-party-wise',
     label: 'Party-wise Delivery Challan Register',
     shortLabel: 'Party-wise DC',
@@ -42,6 +50,12 @@ export const SALES_REPORT_TYPES: { id: SalesReportType; label: string; shortLabe
     label: 'Sales Return Register',
     shortLabel: 'Sales Return',
     description: 'Lists products returned by customers and credit adjustments with quantities, values, return dates, linked invoices, and financial impact.',
+  },
+  {
+    id: 'sales-tax',
+    label: 'Sales Tax Summary & Detail',
+    shortLabel: 'Sales Tax',
+    description: 'Summarises output tax calculated on sales grouped by tax category/rate alongside full line-level invoice tax details for reconciliation.',
   },
 ];
 
@@ -892,6 +906,317 @@ export interface SalesReturnRow {
   items: SalesReturnItemDetail[];
 }
 
+export interface RawSalesOrderDoc {
+  _id: unknown;
+  soNumber: string;
+  customer?:
+    | { _id?: unknown; name?: string; code?: string; gstin?: string; city?: string; address?: string; phone?: string; email?: string }
+    | unknown;
+  customerName?: string;
+  quotationRef?: string;
+  poNumber?: string;
+  items?: {
+    lineNo?: number;
+    product?: { _id?: unknown; name?: string; sku?: string; uom?: string; hsnCode?: string } | unknown;
+    quantity?: number;
+    requiredDeliveryDate?: Date | string;
+    unitPrice?: number;
+    listPrice?: number;
+    discountPercent?: number;
+    totalPrice?: number;
+    dispatchedQty?: number;
+    invoicedQty?: number;
+  }[];
+  charges?: { label?: string; amount?: number }[];
+  discounts?: number;
+  totalAmount?: number;
+  paymentTerms?: string;
+  orderType?: string;
+  currency?: string;
+  incoterm?: string;
+  terms?: string;
+  deliveryDate?: Date | string;
+  status: string;
+  creditCheckPassed?: boolean;
+  proformaNumber?: string;
+  taxInvoiceStatus?: string;
+  taxInvoiceNumber?: string;
+  createdAt: Date | string;
+}
+
+export interface SOZoomItemRow {
+  lineNo: number;
+  productId: string;
+  sku: string;
+  itemName: string;
+  hsnCode: string;
+  uom: string;
+  requiredDeliveryDate: string;
+  orderedQty: number;
+  dispatchedQty: number;
+  invoicedQty: number;
+  pendingDispatchQty: number;
+  listPrice: number;
+  discountPercent: number;
+  unitPrice: number;
+  totalPrice: number;
+  fulfillmentPct: number;
+}
+
+export interface SOZoomRow {
+  soId: string;
+  soNumber: string;
+  orderDate: string;
+  deliveryDate: string;
+  status: string;
+  orderType: string;
+  currency: string;
+  customerId: string;
+  customerName: string;
+  customerCode: string;
+  customerGstin: string;
+  customerAddress: string;
+  customerCity: string;
+  customerPhone: string;
+  customerEmail: string;
+  customerPoNumber: string;
+  quotationRef: string;
+  proformaNumber: string;
+  paymentTerms: string;
+  incoterm: string;
+  terms: string;
+  creditCheckPassed: boolean;
+  taxInvoiceStatus: string;
+  discounts: number;
+  charges: { label: string; amount: number }[];
+  chargesTotal: number;
+  itemCount: number;
+  orderedQty: number;
+  dispatchedQty: number;
+  invoicedQty: number;
+  pendingDispatchQty: number;
+  fulfillmentPct: number;
+  totalAmount: number;
+  dcRefs: { dcId: string; dcNumber: string; date: string; status: string; vehicleNo: string }[];
+  dcNumbers: string;
+  invoiceRefs: { invoiceId: string; invoiceNumber: string; date: string; totalAmount: number; status: string }[];
+  invoiceNumbers: string;
+  items: SOZoomItemRow[];
+}
+
+export function buildSOZoomReport(
+  orders: RawSalesOrderDoc[],
+  challans: (RawDeliveryChallan & { salesOrder?: unknown })[],
+  invoices: (RawSalesInvoice & { salesOrder?: unknown })[],
+  opts: { productId?: string; q?: string; soId?: string } = {}
+) {
+  const r4 = (n: number) => Math.round((Number(n || 0) + Number.EPSILON) * 10000) / 10000;
+
+  const dcsBySoKey = new Map<string, { dcId: string; dcNumber: string; date: string; status: string; vehicleNo: string }[]>();
+  for (const dc of challans) {
+    const entry = {
+      dcId: String(dc._id),
+      dcNumber: dc.number,
+      date: isoDay(dc.date),
+      status: dc.status,
+      vehicleNo: dc.vehicleNo || '',
+    };
+    const keys = [
+      dc.salesOrder ? `ID:${String(dc.salesOrder)}` : '',
+      dc.soNumber ? `NO:${dc.soNumber}` : '',
+    ].filter(Boolean);
+    for (const k of keys) {
+      const list = dcsBySoKey.get(k) || [];
+      if (!list.some(x => x.dcId === entry.dcId)) list.push(entry);
+      dcsBySoKey.set(k, list);
+    }
+  }
+
+  const invsBySoKey = new Map<string, { invoiceId: string; invoiceNumber: string; date: string; totalAmount: number; status: string }[]>();
+  for (const inv of invoices) {
+    const entry = {
+      invoiceId: String(inv._id),
+      invoiceNumber: inv.invoiceNumber,
+      date: isoDay(inv.date),
+      totalAmount: r2(Number(inv.totalAmount || 0)),
+      status: inv.status,
+    };
+    const keys = [
+      inv.salesOrder ? `ID:${String(inv.salesOrder)}` : '',
+      inv.soNumber ? `NO:${inv.soNumber}` : '',
+    ].filter(Boolean);
+    for (const k of keys) {
+      const list = invsBySoKey.get(k) || [];
+      if (!list.some(x => x.invoiceId === entry.invoiceId)) list.push(entry);
+      invsBySoKey.set(k, list);
+    }
+  }
+
+  const rows: SOZoomRow[] = [];
+
+  for (const so of orders) {
+    const rawItems = so.items || [];
+    if (opts.productId && !rawItems.some(it => resolveProduct(it).productId === opts.productId)) {
+      continue;
+    }
+
+    const cObj =
+      so.customer && typeof so.customer === 'object'
+        ? (so.customer as Record<string, unknown>)
+        : null;
+    const customerId = cObj?._id ? String(cObj._id) : so.customer ? String(so.customer) : '';
+    const customerName = String(cObj?.name || so.customerName || 'Walk-in / Unlinked');
+    const customerCode = String(cObj?.code || '');
+    const customerGstin = String(cObj?.gstin || '');
+    const customerCity = String(cObj?.city || '');
+    const customerAddress = String(cObj?.address || '');
+    const customerPhone = String(cObj?.phone || '');
+    const customerEmail = String(cObj?.email || '');
+
+    const soId = String(so._id);
+    const dcMap = new Map<string, { dcId: string; dcNumber: string; date: string; status: string; vehicleNo: string }>();
+    for (const d of [...(dcsBySoKey.get(`ID:${soId}`) || []), ...(dcsBySoKey.get(`NO:${so.soNumber}`) || [])]) {
+      dcMap.set(d.dcId, d);
+    }
+    const dcRefs = Array.from(dcMap.values());
+
+    const invMap = new Map<string, { invoiceId: string; invoiceNumber: string; date: string; totalAmount: number; status: string }>();
+    for (const inv of [...(invsBySoKey.get(`ID:${soId}`) || []), ...(invsBySoKey.get(`NO:${so.soNumber}`) || [])]) {
+      invMap.set(inv.invoiceId, inv);
+    }
+    const invoiceRefs = Array.from(invMap.values());
+
+    const dcNumbers = dcRefs.map(d => d.dcNumber).join(', ');
+    const invoiceNumbers = invoiceRefs.map(i => i.invoiceNumber).join(', ');
+
+    const mappedItems: SOZoomItemRow[] = rawItems.map((it, idx) => {
+      const prod = resolveProduct(it);
+      const orderedQty = r4(Number(it.quantity || 0));
+      const dispatchedQty = r4(Number(it.dispatchedQty || 0));
+      const invoicedQty = r4(Number(it.invoicedQty || 0));
+      const pendingDispatchQty = r4(Math.max(0, orderedQty - dispatchedQty));
+      const unitPrice = r2(Number(it.unitPrice || 0));
+      const listPrice = r2(Number(it.listPrice ?? unitPrice));
+      const totalPrice = r2(Number(it.totalPrice ?? orderedQty * unitPrice));
+      return {
+        lineNo: Number(it.lineNo || (idx + 1) * 10),
+        productId: prod.productId,
+        sku: prod.sku,
+        itemName: prod.productName,
+        hsnCode: prod.hsnCode,
+        uom: prod.uom,
+        requiredDeliveryDate: it.requiredDeliveryDate
+          ? isoDay(it.requiredDeliveryDate)
+          : so.deliveryDate
+            ? isoDay(so.deliveryDate)
+            : '',
+        orderedQty,
+        dispatchedQty,
+        invoicedQty,
+        pendingDispatchQty,
+        listPrice,
+        discountPercent: r2(Number(it.discountPercent || 0)),
+        unitPrice,
+        totalPrice,
+        fulfillmentPct: orderedQty > 0 ? r2((dispatchedQty / orderedQty) * 100) : 0,
+      };
+    });
+
+    if (
+      !matchesSearch(
+        [
+          so.soNumber,
+          so.poNumber,
+          so.quotationRef,
+          so.proformaNumber,
+          so.status,
+          dcNumbers,
+          invoiceNumbers,
+          customerName,
+          customerCode,
+          customerGstin,
+          ...mappedItems.flatMap(it => [it.itemName, it.sku, it.hsnCode]),
+        ],
+        opts.q
+      )
+    ) {
+      continue;
+    }
+
+    const orderedQty = r4(mappedItems.reduce((s, it) => s + it.orderedQty, 0));
+    const dispatchedQty = r4(mappedItems.reduce((s, it) => s + it.dispatchedQty, 0));
+    const invoicedQty = r4(mappedItems.reduce((s, it) => s + it.invoicedQty, 0));
+    const pendingDispatchQty = r4(mappedItems.reduce((s, it) => s + it.pendingDispatchQty, 0));
+    const charges = (so.charges || [])
+      .filter(c => Number(c.amount || 0) > 0)
+      .map(c => ({ label: String(c.label || 'Charge'), amount: r2(Number(c.amount || 0)) }));
+    const chargesTotal = r2(charges.reduce((s, c) => s + c.amount, 0));
+    const discounts = r2(Number(so.discounts || 0));
+    const computedTotal = r2(mappedItems.reduce((s, it) => s + it.totalPrice, 0) + chargesTotal - discounts);
+
+    rows.push({
+      soId,
+      soNumber: so.soNumber,
+      orderDate: isoDay(so.createdAt),
+      deliveryDate: so.deliveryDate ? isoDay(so.deliveryDate) : '',
+      status: so.status,
+      orderType: String(so.orderType || 'DOMESTIC'),
+      currency: String(so.currency || 'INR'),
+      customerId,
+      customerName,
+      customerCode,
+      customerGstin,
+      customerAddress,
+      customerCity,
+      customerPhone,
+      customerEmail,
+      customerPoNumber: String(so.poNumber || ''),
+      quotationRef: String(so.quotationRef || ''),
+      proformaNumber: String(so.proformaNumber || ''),
+      paymentTerms: String(so.paymentTerms || ''),
+      incoterm: String(so.incoterm || ''),
+      terms: String(so.terms || ''),
+      creditCheckPassed: Boolean(so.creditCheckPassed),
+      taxInvoiceStatus: String(so.taxInvoiceStatus || 'UNINVOICED'),
+      discounts,
+      charges,
+      chargesTotal,
+      itemCount: mappedItems.length,
+      orderedQty,
+      dispatchedQty,
+      invoicedQty,
+      pendingDispatchQty,
+      fulfillmentPct: orderedQty > 0 ? r2((dispatchedQty / orderedQty) * 100) : 0,
+      totalAmount: r2(Number(so.totalAmount || computedTotal)),
+      dcRefs,
+      dcNumbers,
+      invoiceRefs,
+      invoiceNumbers,
+      items: mappedItems,
+    });
+  }
+
+  const selectedSo =
+    (opts.soId ? rows.find(r => r.soId === opts.soId || r.soNumber === opts.soId) : undefined) ||
+    rows[0] ||
+    null;
+
+  const summary = rows.reduce(
+    (acc, r) => ({
+      soCount: acc.soCount + 1,
+      itemLines: acc.itemLines + r.itemCount,
+      orderedQty: r4(acc.orderedQty + r.orderedQty),
+      dispatchedQty: r4(acc.dispatchedQty + r.dispatchedQty),
+      invoicedQty: r4(acc.invoicedQty + r.invoicedQty),
+      pendingDispatchQty: r4(acc.pendingDispatchQty + r.pendingDispatchQty),
+      totalAmount: r2(acc.totalAmount + r.totalAmount),
+    }),
+    { soCount: 0, itemLines: 0, orderedQty: 0, dispatchedQty: 0, invoicedQty: 0, pendingDispatchQty: 0, totalAmount: 0 }
+  );
+
+  return { rows, selectedSo, summary };
+}
+
 export function buildSalesReturnRegister(
   vouchers: RawSalesReturnVoucher[],
   invoicesByNumber: Map<string, RawSalesInvoice>,
@@ -1053,4 +1378,360 @@ export function buildSalesReturnRegister(
   );
 
   return { rows, summary };
+}
+
+/* ============================================================================
+ * 8. SALES TAX SUMMARY (GROUPED BY TAX CATEGORY / GST RATE)
+ * ============================================================================ */
+
+export interface SalesTaxDetailLine {
+  rowId: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  date: string;
+  customerId: string;
+  customerName: string;
+  customerGstin: string;
+  itemName: string;
+  sku: string;
+  hsnCode: string;
+  taxCategory: string;
+  supplyType: 'INTRA_STATE' | 'INTER_STATE' | 'ZERO_EXEMPT';
+  gstRate: number;
+  cgstRate: number;
+  sgstRate: number;
+  igstRate: number;
+  quantity: number;
+  uom: string;
+  taxableValue: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  totalTax: number;
+  totalAmount: number;
+  status: string;
+}
+
+export interface SalesTaxSummaryRow {
+  key: string;
+  categoryLabel: string;
+  supplyType: 'INTRA_STATE' | 'INTER_STATE' | 'ZERO_EXEMPT';
+  supplyTypeLabel: string;
+  gstRate: number;
+  cgstRate: number;
+  sgstRate: number;
+  igstRate: number;
+  invoiceCount: number;
+  lineCount: number;
+  customerCount: number;
+  hsnCount: number;
+  totalQuantity: number;
+  taxableValue: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  totalTax: number;
+  totalAmount: number;
+  shareOfTaxPct: number;
+  shareOfTaxablePct: number;
+  lines: SalesTaxDetailLine[];
+}
+
+export function buildSalesTaxSummary(
+  invoices: RawSalesInvoice[],
+  creditNotes: RawSalesReturnVoucher[] = [],
+  opts: { productId?: string; taxRate?: number; supplyType?: string; q?: string } = {}
+) {
+  interface TaxAcc {
+    key: string;
+    categoryLabel: string;
+    supplyType: 'INTRA_STATE' | 'INTER_STATE' | 'ZERO_EXEMPT';
+    supplyTypeLabel: string;
+    gstRate: number;
+    cgstRate: number;
+    sgstRate: number;
+    igstRate: number;
+    invoices: Set<string>;
+    customers: Set<string>;
+    hsns: Set<string>;
+    lineCount: number;
+    totalQuantity: number;
+    taxableValue: number;
+    cgstAmount: number;
+    sgstAmount: number;
+    igstAmount: number;
+    totalTax: number;
+    totalAmount: number;
+    lines: SalesTaxDetailLine[];
+  }
+
+  const map = new Map<string, TaxAcc>();
+  const detailRows: SalesTaxDetailLine[] = [];
+  const allInvoices = new Set<string>();
+  const invoiceTcsAdded = new Set<string>();
+  let totalTcs = 0;
+
+  for (const inv of invoices) {
+    const cust = resolveCustomer(inv);
+    const invId = String(inv._id);
+    const dateStr = isoDay(inv.date);
+    const items = inv.items?.length
+      ? inv.items
+      : [
+          {
+            description: 'Invoice Summary',
+            quantity: 1,
+            unitPrice: inv.subTotal || 0,
+            taxableValue: inv.subTotal || 0,
+            cgstAmount: inv.totalCGST || 0,
+            sgstAmount: inv.totalSGST || 0,
+            igstAmount: inv.totalIGST || 0,
+            totalAmount: inv.totalAmount || 0,
+          },
+        ];
+
+    items.forEach((item, idx) => {
+      const prod = resolveProduct(item);
+      if (opts.productId && prod.productId !== opts.productId) return;
+
+      const qty = Number(item.quantity || 0);
+      const taxable = r2(Number(item.taxableValue ?? qty * Number(item.unitPrice || 0)));
+      const cgst = r2(Number(item.cgstAmount || 0));
+      const sgst = r2(Number(item.sgstAmount || 0));
+      const igst = r2(Number(item.igstAmount || 0));
+      const tax = r2(cgst + sgst + igst);
+      const lineTotal = r2(Number(item.totalAmount ?? taxable + tax));
+
+      let supplyType: 'INTRA_STATE' | 'INTER_STATE' | 'ZERO_EXEMPT';
+      let gstRate = 0;
+      let cgstRate = r2(Number(item.cgstRate || 0));
+      let sgstRate = r2(Number(item.sgstRate || 0));
+      let igstRate = r2(Number(item.igstRate || 0));
+
+      if (igst > 0 || igstRate > 0) {
+        supplyType = 'INTER_STATE';
+        gstRate = igstRate || (taxable > 0 ? r2((igst / taxable) * 100) : 0);
+        igstRate = gstRate;
+        cgstRate = 0;
+        sgstRate = 0;
+      } else if (cgst > 0 || sgst > 0 || cgstRate > 0 || sgstRate > 0) {
+        supplyType = 'INTRA_STATE';
+        gstRate = r2((cgstRate + sgstRate) || (taxable > 0 ? ((cgst + sgst) / taxable) * 100 : 0));
+        if (!cgstRate && gstRate > 0) cgstRate = r2(gstRate / 2);
+        if (!sgstRate && gstRate > 0) sgstRate = r2(gstRate / 2);
+        igstRate = 0;
+      } else {
+        supplyType = 'ZERO_EXEMPT';
+        gstRate = 0;
+        cgstRate = 0;
+        sgstRate = 0;
+        igstRate = 0;
+      }
+
+      if (opts.taxRate !== undefined && !Number.isNaN(opts.taxRate) && Math.abs(gstRate - opts.taxRate) > 0.01) {
+        return;
+      }
+      if (opts.supplyType && opts.supplyType !== 'ALL' && supplyType !== opts.supplyType) {
+        return;
+      }
+
+      const supplyTypeLabel =
+        supplyType === 'INTER_STATE'
+          ? 'Inter-State (IGST)'
+          : supplyType === 'INTRA_STATE'
+            ? 'Intra-State (CGST + SGST)'
+            : 'Exempt / Zero-Rated';
+      const categoryLabel =
+        supplyType === 'INTER_STATE'
+          ? `${gstRate}% IGST (Inter-State)`
+          : supplyType === 'INTRA_STATE'
+            ? `${gstRate}% GST (${cgstRate}% CGST + ${sgstRate}% SGST)`
+            : '0% / Exempt / Nil-Rated';
+
+      if (
+        !matchesSearch(
+          [
+            inv.invoiceNumber,
+            inv.soNumber,
+            cust.customerName,
+            cust.customerCode,
+            cust.customerGstin,
+            prod.productName,
+            prod.sku,
+            prod.hsnCode,
+            categoryLabel,
+            supplyTypeLabel,
+          ],
+          opts.q
+        )
+      ) {
+        return;
+      }
+
+      const key = `${supplyType}|${gstRate}`;
+      let acc = map.get(key);
+      if (!acc) {
+        acc = {
+          key,
+          categoryLabel,
+          supplyType,
+          supplyTypeLabel,
+          gstRate,
+          cgstRate,
+          sgstRate,
+          igstRate,
+          invoices: new Set(),
+          customers: new Set(),
+          hsns: new Set(),
+          lineCount: 0,
+          totalQuantity: 0,
+          taxableValue: 0,
+          cgstAmount: 0,
+          sgstAmount: 0,
+          igstAmount: 0,
+          totalTax: 0,
+          totalAmount: 0,
+          lines: [],
+        };
+        map.set(key, acc);
+      }
+
+      allInvoices.add(invId);
+      if (!invoiceTcsAdded.has(invId)) {
+        invoiceTcsAdded.add(invId);
+        totalTcs = r2(totalTcs + Number(inv.tcsAmount || 0));
+      }
+
+      acc.invoices.add(invId);
+      if (cust.customerId || cust.customerName) acc.customers.add(cust.customerId || cust.customerName);
+      if (prod.hsnCode) acc.hsns.add(prod.hsnCode);
+      acc.lineCount += 1;
+      acc.totalQuantity = r2(acc.totalQuantity + qty);
+      acc.taxableValue = r2(acc.taxableValue + taxable);
+      acc.cgstAmount = r2(acc.cgstAmount + cgst);
+      acc.sgstAmount = r2(acc.sgstAmount + sgst);
+      acc.igstAmount = r2(acc.igstAmount + igst);
+      acc.totalTax = r2(acc.totalTax + tax);
+      acc.totalAmount = r2(acc.totalAmount + lineTotal);
+
+      const lineDetail: SalesTaxDetailLine = {
+        rowId: `${invId}-${idx}`,
+        invoiceId: invId,
+        invoiceNumber: inv.invoiceNumber,
+        date: dateStr,
+        customerId: cust.customerId,
+        customerName: cust.customerName,
+        customerGstin: cust.customerGstin,
+        itemName: prod.productName,
+        sku: prod.sku,
+        hsnCode: prod.hsnCode,
+        taxCategory: categoryLabel,
+        supplyType,
+        gstRate,
+        cgstRate,
+        sgstRate,
+        igstRate,
+        quantity: qty,
+        uom: prod.uom,
+        taxableValue: taxable,
+        cgstAmount: cgst,
+        sgstAmount: sgst,
+        igstAmount: igst,
+        totalTax: tax,
+        totalAmount: lineTotal,
+        status: inv.status,
+      };
+      acc.lines.push(lineDetail);
+      detailRows.push(lineDetail);
+    });
+  }
+
+  detailRows.sort((x, y) => (x.date !== y.date ? y.date.localeCompare(x.date) : y.invoiceNumber.localeCompare(x.invoiceNumber)));
+
+  const grandTax = Array.from(map.values()).reduce((s, a) => s + a.totalTax, 0);
+  const grandTaxable = Array.from(map.values()).reduce((s, a) => s + a.taxableValue, 0);
+  const orderRank = (s: SalesTaxSummaryRow['supplyType']) =>
+    s === 'INTRA_STATE' ? 0 : s === 'INTER_STATE' ? 1 : 2;
+
+  const rows: SalesTaxSummaryRow[] = Array.from(map.values())
+    .map(a => ({
+      key: a.key,
+      categoryLabel: a.categoryLabel,
+      supplyType: a.supplyType,
+      supplyTypeLabel: a.supplyTypeLabel,
+      gstRate: a.gstRate,
+      cgstRate: a.cgstRate,
+      sgstRate: a.sgstRate,
+      igstRate: a.igstRate,
+      invoiceCount: a.invoices.size,
+      lineCount: a.lineCount,
+      customerCount: a.customers.size,
+      hsnCount: a.hsns.size,
+      totalQuantity: a.totalQuantity,
+      taxableValue: a.taxableValue,
+      cgstAmount: a.cgstAmount,
+      sgstAmount: a.sgstAmount,
+      igstAmount: a.igstAmount,
+      totalTax: a.totalTax,
+      totalAmount: a.totalAmount,
+      shareOfTaxPct: grandTax > 0 ? r2((a.totalTax / grandTax) * 100) : 0,
+      shareOfTaxablePct: grandTaxable > 0 ? r2((a.taxableValue / grandTaxable) * 100) : 0,
+      lines: a.lines.sort((x, y) => (x.date !== y.date ? y.date.localeCompare(x.date) : y.invoiceNumber.localeCompare(x.invoiceNumber))),
+    }))
+    .sort((a, b) => (b.gstRate !== a.gstRate ? b.gstRate - a.gstRate : orderRank(a.supplyType) - orderRank(b.supplyType)));
+
+  // Output tax reversal from posted Credit Notes (when unfiltered by product)
+  let creditNoteTaxable = 0;
+  let creditNoteTax = 0;
+  if (!opts.productId) {
+    for (const cn of creditNotes) {
+      if (cn.status !== 'POSTED') continue;
+      if (opts.taxRate !== undefined && !Number.isNaN(opts.taxRate) && Math.abs(Number(cn.gstPercent || 0) - opts.taxRate) > 0.01) {
+        continue;
+      }
+      if (!matchesSearch([cn.number, cn.partyName, cn.narration, cn.refDoc?.number], opts.q)) continue;
+      const tVal = r2(Number(cn.taxableAmount ?? Math.max(0, Number(cn.amount || 0) - Number(cn.gstAmount || 0))));
+      const gAmt = r2(Number(cn.gstAmount ?? Math.max(0, Number(cn.amount || 0) - tVal)));
+      creditNoteTaxable = r2(creditNoteTaxable + tVal);
+      creditNoteTax = r2(creditNoteTax + gAmt);
+    }
+  }
+
+  const baseSummary = rows.reduce(
+    (acc, r) => ({
+      slabCount: rows.length,
+      invoiceCount: allInvoices.size,
+      lineCount: acc.lineCount + r.lineCount,
+      totalQuantity: r2(acc.totalQuantity + r.totalQuantity),
+      taxableValue: r2(acc.taxableValue + r.taxableValue),
+      cgstAmount: r2(acc.cgstAmount + r.cgstAmount),
+      sgstAmount: r2(acc.sgstAmount + r.sgstAmount),
+      igstAmount: r2(acc.igstAmount + r.igstAmount),
+      totalTax: r2(acc.totalTax + r.totalTax),
+      tcsAmount: totalTcs,
+      totalAmount: r2(acc.totalAmount + r.totalAmount),
+      creditNoteTaxable,
+      creditNoteTax,
+      netOutputTax: r2(acc.totalTax + r.totalTax - creditNoteTax),
+    }),
+    {
+      slabCount: 0,
+      invoiceCount: 0,
+      lineCount: 0,
+      totalQuantity: 0,
+      taxableValue: 0,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 0,
+      totalTax: 0,
+      tcsAmount: totalTcs,
+      totalAmount: 0,
+      creditNoteTaxable,
+      creditNoteTax,
+      netOutputTax: 0,
+    }
+  );
+  baseSummary.netOutputTax = r2(baseSummary.totalTax - creditNoteTax);
+
+  return { rows, detailRows, summary: baseSummary };
 }

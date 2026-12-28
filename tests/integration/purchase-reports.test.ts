@@ -6,6 +6,8 @@ import Supplier from '@/models/Supplier';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
 import Invoice from '@/models/Invoice';
+import GRN from '@/models/GRN';
+import PurchaseOrder from '@/models/PurchaseOrder';
 import PurchaseReturn from '@/models/PurchaseReturn';
 import Voucher from '@/models/Voucher';
 
@@ -34,6 +36,8 @@ describe('Purchase Reports API (/api/reports/purchase)', () => {
     asAdmin();
     await Promise.all([
       Invoice.deleteMany({}),
+      GRN.deleteMany({}),
+      PurchaseOrder.deleteMany({}),
       PurchaseReturn.deleteMany({}),
       Voucher.deleteMany({}),
       Supplier.deleteMany({}),
@@ -313,5 +317,420 @@ describe('Purchase Reports API (/api/reports/purchase)', () => {
     expect(rtvOnly.json.rows[0].debitNoteNumber).toBe('DN-2026-001');
     expect(rtvOnly.json.rows[0].poNumber).toBe('PO-2026-001');
     expect(rtvOnly.json.rows[0].reasonLabel).toBe('Surface cracks');
+  });
+
+  it('generates Expense Purchase Register covering expense vouchers and non-stock/service bills with tax', async () => {
+    const svcCat = await Category.create({ name: 'Industrial Services', slug: 'industrial-services' });
+    const svcItem = await Product.create({
+      name: 'CNC Spindle Calibration Service',
+      sku: 'SVC-CAL-01',
+      category: svcCat._id,
+      uom: 'job',
+      hsnCode: '998719',
+      productType: 'SERVICE',
+      stockType: 'NON_STOCK',
+      gstRate: 18,
+    });
+
+    // Mixed bill: contains a stockable line (must be excluded) + a SERVICE line (must be included)
+    await Invoice.create({
+      invoiceNumber: 'BILL-2026-SVC1',
+      vendorBillNumber: 'KS/SER/042',
+      poNumber: 'PO-2026-009',
+      type: 'PURCHASE',
+      supplier: supA._id,
+      date: new Date('2026-05-15T10:00:00.000Z'),
+      dueDate: new Date('2026-06-14T10:00:00.000Z'),
+      items: [
+        {
+          product: mat1._id,
+          description: mat1.name,
+          hsnCode: mat1.hsnCode,
+          quantity: 10,
+          unitPrice: 300,
+          taxableValue: 3000,
+          cgstRate: 9,
+          cgstAmount: 270,
+          sgstRate: 9,
+          sgstAmount: 270,
+          totalAmount: 3540,
+        },
+        {
+          product: svcItem._id,
+          description: svcItem.name,
+          hsnCode: '998719',
+          quantity: 1,
+          unitPrice: 5000,
+          taxableValue: 5000,
+          cgstRate: 9,
+          cgstAmount: 450,
+          sgstRate: 9,
+          sgstAmount: 450,
+          totalAmount: 5900,
+        },
+      ],
+      subTotal: 8000,
+      totalCGST: 720,
+      totalSGST: 720,
+      totalIGST: 0,
+      totalAmount: 9440,
+      status: 'ISSUED',
+    });
+
+    // Posted EXPENSE voucher with GST and TDS
+    await Voucher.create({
+      number: 'EXP-2026-001',
+      type: 'EXPENSE',
+      date: new Date('2026-05-18T10:00:00.000Z'),
+      partyType: 'SUPPLIER',
+      partyId: supB._id,
+      partyName: supB.name,
+      taxableAmount: 10000,
+      gstPercent: 18,
+      gstAmount: 1800,
+      tdsAmount: 200,
+      amount: 11800,
+      costCenter: 'CNC Shop',
+      narration: 'Annual machine preventive maintenance',
+      lines: [
+        { accountCode: '5040', accountName: 'Factory Utility & Operating Expenses', debit: 10000, credit: 0 },
+        { accountCode: '1060', accountName: 'Input GST Receivable', debit: 1800, credit: 0 },
+        { accountCode: '2030', accountName: 'TDS Payable', debit: 0, credit: 200 },
+        { accountCode: '1010', accountName: 'Factory HDFC Bank Account', debit: 0, credit: 11600 },
+      ],
+      status: 'POSTED',
+    });
+
+    // Voided EXPENSE voucher excluded under ACTIVE filter
+    await Voucher.create({
+      number: 'EXP-2026-VOID',
+      type: 'EXPENSE',
+      date: new Date('2026-05-19T10:00:00.000Z'),
+      partyType: 'OTHER',
+      partyName: 'Duplicate Entry',
+      taxableAmount: 2000,
+      gstPercent: 18,
+      gstAmount: 360,
+      amount: 2360,
+      status: 'VOIDED',
+    });
+
+    const { status, json } = await callPurchaseReport({
+      type: 'expense-purchase',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(status).toBe(200);
+    expect(json.summary.entryCount).toBe(2);
+    expect(json.summary.docCount).toBe(2);
+    expect(json.summary.voucherCount).toBe(1);
+    expect(json.summary.nonStockBillLineCount).toBe(1);
+    expect(json.summary.taxableValue).toBe(15000);
+    expect(json.summary.gstAmount).toBe(2700);
+    expect(json.summary.tdsAmount).toBe(200);
+    expect(json.summary.totalAmount).toBe(17700);
+    expect(json.summary.netPayable).toBe(17500);
+
+    const voucherOnly = await callPurchaseReport({
+      type: 'expense-purchase',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      source: 'EXPENSE_VOUCHER',
+    });
+    expect(voucherOnly.status).toBe(200);
+    expect(voucherOnly.json.rows).toHaveLength(1);
+    expect(voucherOnly.json.rows[0].docNumber).toBe('EXP-2026-001');
+    expect(voucherOnly.json.rows[0].paymentMode).toBe('Bank');
+
+    const billOnly = await callPurchaseReport({
+      type: 'expense-purchase',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      source: 'NON_STOCK_BILL',
+    });
+    expect(billOnly.status).toBe(200);
+    expect(billOnly.json.rows).toHaveLength(1);
+    expect(billOnly.json.rows[0].docNumber).toBe('BILL-2026-SVC1');
+    expect(billOnly.json.rows[0].hsnOrSac).toBe('998719');
+  });
+
+  it('generates Goods Receipt Zoom-In, Item-wise GRN, Party-wise GRN, and PO vs GRN Comparison reports', async () => {
+    const po1 = await PurchaseOrder.create({
+      poNumber: 'PO-2026-001',
+      supplier: supA._id,
+      status: 'PARTIALLY_RECEIVED',
+      orderDate: new Date('2026-05-02T09:00:00.000Z'),
+      expectedDeliveryDate: new Date('2026-05-10T09:00:00.000Z'),
+      items: [
+        { product: mat1._id, quantity: 100, receivedQuantity: 60, unitPrice: 300, totalPrice: 30000 },
+        { product: mat2._id, quantity: 50, receivedQuantity: 55, unitPrice: 150, totalPrice: 7500 },
+      ],
+      totalAmount: 37500,
+    });
+
+    const po2 = await PurchaseOrder.create({
+      poNumber: 'PO-2026-002',
+      supplier: supB._id,
+      status: 'RECEIVED',
+      orderDate: new Date('2026-05-04T09:00:00.000Z'),
+      expectedDeliveryDate: new Date('2026-05-12T09:00:00.000Z'),
+      items: [
+        { product: mat1._id, quantity: 40, receivedQuantity: 40, unitPrice: 350, totalPrice: 14000 },
+      ],
+      totalAmount: 14000,
+    });
+
+    const grn1 = await GRN.create({
+      number: 'GRN-2026-001',
+      po: po1._id,
+      poNumber: po1.poNumber,
+      supplier: supA._id,
+      gateEntryNo: 'GE-501',
+      vendorChallanNo: 'DC-SUPA-77',
+      vehicleNo: 'MH12AB1234',
+      checklist: { quantityVerified: true, packingIntact: true, documentsVerified: true },
+      status: 'PUT_AWAY',
+      inspectedBy: 'QC Lead',
+      items: [
+        {
+          product: mat1._id,
+          orderedQty: 100,
+          receivedQty: 60,
+          unitPrice: 300,
+          inspection: 'PARTIAL',
+          acceptedQty: 55,
+          scrapQty: 2,
+          returnQty: 3,
+          supplierBatchNo: 'BATCH-SS-01',
+          putAway: { warehouse: 'WH1', zone: 'Z1', rack: 'R2', bin: 'B4', at: new Date('2026-05-05T12:00:00.000Z') },
+        },
+        {
+          product: mat2._id,
+          orderedQty: 50,
+          receivedQty: 55,
+          unitPrice: 150,
+          inspection: 'ACCEPTED',
+          acceptedQty: 55,
+          scrapQty: 0,
+          returnQty: 0,
+          supplierBatchNo: 'BATCH-BR-09',
+        },
+      ],
+      createdAt: new Date('2026-05-05T08:00:00.000Z'),
+    });
+
+    await GRN.create({
+      number: 'GRN-2026-002',
+      po: po2._id,
+      poNumber: po2.poNumber,
+      supplier: supB._id,
+      gateEntryNo: 'GE-502',
+      vendorChallanNo: 'DC-SUPB-18',
+      vehicleNo: 'GJ03XY9900',
+      checklist: { quantityVerified: true, packingIntact: true, documentsVerified: true },
+      status: 'QC_DONE',
+      items: [
+        {
+          product: mat1._id,
+          orderedQty: 40,
+          receivedQty: 40,
+          unitPrice: 350,
+          inspection: 'ACCEPTED',
+          acceptedQty: 40,
+          scrapQty: 0,
+          returnQty: 0,
+        },
+      ],
+      createdAt: new Date('2026-05-08T08:00:00.000Z'),
+    });
+
+    // 1. Goods Receipt Zoom-In
+    const zoom = await callPurchaseReport({
+      type: 'grn-zoom',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      grnId: String(grn1._id),
+    });
+    expect(zoom.status).toBe(200);
+    expect(zoom.json.summary.grnCount).toBe(2);
+    expect(zoom.json.selectedGrn.grnNumber).toBe('GRN-2026-001');
+    expect(zoom.json.selectedGrn.gateEntryNo).toBe('GE-501');
+    expect(zoom.json.selectedGrn.vendorChallanNo).toBe('DC-SUPA-77');
+    expect(zoom.json.selectedGrn.linkedBills).toContain('BILL-2026-001');
+    expect(zoom.json.selectedGrn.items).toHaveLength(2);
+    expect(zoom.json.selectedGrn.items[0].putAwayLocation).toBe('WH1 / Z1 / R2 / B4');
+    expect(zoom.json.selectedGrn.receivedQty).toBe(115);
+    expect(zoom.json.selectedGrn.acceptedQty).toBe(110);
+    expect(zoom.json.selectedGrn.rejectedQty).toBe(5);
+
+    // 2. Item-wise Goods Receipt Register
+    const itemGrn = await callPurchaseReport({
+      type: 'grn-item-wise',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(itemGrn.status).toBe(200);
+    expect(itemGrn.json.rows).toHaveLength(2);
+    expect(itemGrn.json.rows[0].sku).toBe('RM-SS304-20');
+    expect(itemGrn.json.rows[0].grnCount).toBe(2);
+    expect(itemGrn.json.rows[0].supplierCount).toBe(2);
+    expect(itemGrn.json.rows[0].receivedQty).toBe(100);
+    expect(itemGrn.json.rows[0].acceptedQty).toBe(95);
+    expect(itemGrn.json.rows[0].rejectedQty).toBe(5);
+    expect(itemGrn.json.rows[0].receivedValue).toBe(32000);
+
+    // 3. Party-wise Goods Receipt Register
+    const partyGrn = await callPurchaseReport({
+      type: 'grn-party-wise',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(partyGrn.status).toBe(200);
+    expect(partyGrn.json.rows).toHaveLength(2);
+    expect(partyGrn.json.rows[0].supplierCode).toBe('SUP-A');
+    expect(partyGrn.json.rows[0].totalReceivedQty).toBe(115);
+    expect(partyGrn.json.rows[0].totalAcceptedQty).toBe(110);
+    expect(partyGrn.json.rows[0].totalRejectedQty).toBe(5);
+    expect(partyGrn.json.rows[0].totalReceivedValue).toBe(26250);
+
+    // 4. PO vs GRN Comparison Report
+    const poGrn = await callPurchaseReport({
+      type: 'po-vs-grn',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(poGrn.status).toBe(200);
+    expect(poGrn.json.summary.poCount).toBe(2);
+    expect(poGrn.json.summary.lineCount).toBe(3);
+    expect(poGrn.json.summary.orderedQty).toBe(190);
+    expect(poGrn.json.summary.receivedQty).toBe(155);
+    expect(poGrn.json.summary.pendingQty).toBe(40);
+    expect(poGrn.json.summary.excessQty).toBe(5);
+    expect(poGrn.json.summary.shortageLineCount).toBe(1);
+    expect(poGrn.json.summary.excessLineCount).toBe(1);
+    expect(poGrn.json.summary.fulfilledLineCount).toBe(1);
+
+    const shortageOnly = await callPurchaseReport({
+      type: 'po-vs-grn',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      varianceStatus: 'SHORTAGE_PENDING',
+    });
+    expect(shortageOnly.status).toBe(200);
+    expect(shortageOnly.json.rows).toHaveLength(1);
+    expect(shortageOnly.json.rows[0].poNumber).toBe('PO-2026-001');
+    expect(shortageOnly.json.rows[0].pendingQty).toBe(40);
+    expect(shortageOnly.json.rows[0].deliveryStatus).toBe('PARTIAL');
+
+    const excessOnly = await callPurchaseReport({
+      type: 'po-vs-grn',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      varianceStatus: 'EXCESS',
+    });
+    expect(excessOnly.status).toBe(200);
+    expect(excessOnly.json.rows).toHaveLength(1);
+    expect(excessOnly.json.rows[0].sku).toBe('RM-BFB-01');
+    expect(excessOnly.json.rows[0].excessQty).toBe(5);
+
+    // 5. Purchase Order Zoom-In
+    const poZoom = await callPurchaseReport({
+      type: 'po-zoom',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      poId: String(po1._id),
+    });
+    expect(poZoom.status).toBe(200);
+    expect(poZoom.json.summary.poCount).toBe(2);
+    expect(poZoom.json.selectedPo.poNumber).toBe('PO-2026-001');
+    expect(poZoom.json.selectedPo.supplierCode).toBe('SUP-A');
+    expect(poZoom.json.selectedPo.grnNumbers).toContain('GRN-2026-001');
+    expect(poZoom.json.selectedPo.billNumbers).toContain('BILL-2026-001');
+    expect(poZoom.json.selectedPo.orderedQty).toBe(150);
+    expect(poZoom.json.selectedPo.receivedQty).toBe(115);
+    expect(poZoom.json.selectedPo.pendingQty).toBe(40);
+    expect(poZoom.json.selectedPo.items).toHaveLength(2);
+  });
+
+  it('generates Purchase Tax Summary grouped by rate/category and detailed ITC register', async () => {
+    await Invoice.create({
+      invoiceNumber: 'BILL-2026-005',
+      vendorBillNumber: 'KS/5PCT/01',
+      type: 'PURCHASE',
+      supplier: supA._id,
+      date: new Date('2026-05-16T10:00:00.000Z'),
+      dueDate: new Date('2026-06-15T10:00:00.000Z'),
+      items: [
+        {
+          product: mat2._id,
+          description: mat2.name,
+          hsnCode: mat2.hsnCode,
+          quantity: 10,
+          unitPrice: 200,
+          taxableValue: 2000,
+          cgstRate: 2.5,
+          cgstAmount: 50,
+          sgstRate: 2.5,
+          sgstAmount: 50,
+          totalAmount: 2100,
+        },
+      ],
+      subTotal: 2000,
+      totalCGST: 50,
+      totalSGST: 50,
+      totalIGST: 0,
+      totalAmount: 2100,
+      status: 'PAID',
+    });
+
+    await Voucher.create({
+      number: 'EXP-2026-TAX1',
+      type: 'EXPENSE',
+      date: new Date('2026-05-20T10:00:00.000Z'),
+      partyType: 'SUPPLIER',
+      partyId: supB._id,
+      partyName: supB.name,
+      taxableAmount: 4000,
+      gstPercent: 18,
+      gstAmount: 720,
+      amount: 4720,
+      lines: [
+        { accountCode: '5040', accountName: 'Factory Utility & Operating Expenses', debit: 4000, credit: 0 },
+        { accountCode: '1060', accountName: 'Input GST Receivable', debit: 720, credit: 0 },
+        { accountCode: '1010', accountName: 'Factory HDFC Bank Account', debit: 0, credit: 4720 },
+      ],
+      status: 'POSTED',
+    });
+
+    const { status, json } = await callPurchaseReport({
+      type: 'purchase-tax',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(status).toBe(200);
+    // 4 categories: 18% Intra Bill, 18% Inter Bill, 18% Expense Voucher, 5% Intra Bill
+    expect(json.summary.slabCount).toBe(4);
+    expect(json.summary.docCount).toBe(4);
+    expect(json.summary.lineCount).toBe(5);
+    expect(json.summary.taxableValue).toBe(57500);
+    expect(json.summary.cgstAmount).toBe(3425); // 3375 + 50
+    expect(json.summary.sgstAmount).toBe(3425);
+    expect(json.summary.igstAmount).toBe(2520);
+    expect(json.summary.expenseGstAmount).toBe(720);
+    expect(json.summary.totalTax).toBe(10090);
+    expect(json.summary.debitNoteTaxReversal).toBe(684);
+    expect(json.summary.netItcAvailable).toBe(9406);
+    expect(json.detailRows).toHaveLength(5);
+
+    const rate5 = await callPurchaseReport({
+      type: 'purchase-tax',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      taxRate: '5',
+    });
+    expect(rate5.status).toBe(200);
+    expect(rate5.json.rows).toHaveLength(1);
+    expect(rate5.json.detailRows).toHaveLength(1);
+    expect(rate5.json.summary.totalTax).toBe(100);
   });
 });

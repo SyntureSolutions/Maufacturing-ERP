@@ -66,7 +66,7 @@ function Shell({ user, company, children }: { user: ShellUser | null; company: s
   }, []);
 
   // Screens rebuilt on the workspace components use its look; screens not yet rebuilt keep their own inside it.
-  const newScreen = pathname === '/dashboard' || pathname.startsWith('/dashboard/transactions/') || pathname.startsWith('/dashboard/masters/') || pathname === '/dashboard/inventory/items' || pathname.startsWith('/dashboard/reports/sales') || pathname.startsWith('/dashboard/reports/purchase');
+  const newScreen = pathname === '/dashboard' || pathname.startsWith('/dashboard/transactions/') || pathname.startsWith('/dashboard/masters/') || pathname === '/dashboard/inventory/items' || pathname.startsWith('/dashboard/reports/sales') || pathname.startsWith('/dashboard/reports/purchase') || pathname.startsWith('/dashboard/reports/delivery-challans');
   // a screen the role may not open (typed or bookmarked URL) is refused here as well as hidden from the menu
   const screen = screenOf(pathname);
   const allowed = !screen || canOpen(role, screen);
