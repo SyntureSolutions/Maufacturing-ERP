@@ -47,13 +47,26 @@ function Shell({ user, company, children }: { user: ShellUser | null; company: s
   const [drawerOpen, setDrawerOpen] = useState(false);
   const favs = useFavourites(role, user?.email || 'user');
 
+  useEffect(() => {
+    try {
+      const currentUrl = `${pathname}${search ? `?${search}` : ''}`;
+      const lastUrl = sessionStorage.getItem('prodexa.nav.curr');
+      if (lastUrl && lastUrl !== currentUrl) {
+        sessionStorage.setItem('prodexa.nav.prev', lastUrl);
+      }
+      sessionStorage.setItem('prodexa.nav.curr', currentUrl);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [pathname, search]);
+
   const signOut = useCallback(async () => {
     try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { }
     window.location.href = '/login';
   }, []);
 
   // Screens rebuilt on the workspace components use its look; screens not yet rebuilt keep their own inside it.
-  const newScreen = pathname === '/dashboard' || pathname.startsWith('/dashboard/transactions/') || pathname.startsWith('/dashboard/masters/') || pathname === '/dashboard/inventory/items';
+  const newScreen = pathname === '/dashboard' || pathname.startsWith('/dashboard/transactions/') || pathname.startsWith('/dashboard/masters/') || pathname === '/dashboard/inventory/items' || pathname.startsWith('/dashboard/reports/sales') || pathname.startsWith('/dashboard/reports/purchase');
   // a screen the role may not open (typed or bookmarked URL) is refused here as well as hidden from the menu
   const screen = screenOf(pathname);
   const allowed = !screen || canOpen(role, screen);

@@ -12,3 +12,8 @@ export const canViewInvoices = (role?: string) => !!role && INVOICE_VIEW_ROLES.i
 export const PARTY_VIEW_ROLES = [...INVOICE_VIEW_ROLES, 'PRODUCTION_MANAGER'];
 
 export const canViewParties = (role?: string) => !!role && PARTY_VIEW_ROLES.includes(role);
+
+// Purchase reports cover procurement bills, supplier returns, and GST input reconciliation.
+export const PURCHASE_REPORT_ROLES = [...FINANCE_VIEW_ROLES, 'SUPPLY_CHAIN_MANAGER'];
+
+export const canViewPurchaseReports = (role?: string) => !!role && PURCHASE_REPORT_ROLES.includes(role);

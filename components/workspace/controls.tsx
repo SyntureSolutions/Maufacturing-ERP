@@ -14,9 +14,30 @@ export const isoDay = (d?: string | Date | null) => (d ? new Date(d).toISOString
 export type PillTone = 'new' | 'warn' | 'ok' | 'info' | 'bad' | 'plain';
 export const Pill = ({ tone = 'plain', children }: { tone?: PillTone; children: ReactNode }) => <span className={`px-pill ${tone === 'plain' ? '' : `px-pill--${tone}`}`}>{children}</span>;
 
-/** A document as a card: kind and number, a status pill, a line of facts, and Close (back to the start page). */
-export function DocCard({ kind, number, status, meta, children }: { kind: string; number: ReactNode; status?: ReactNode; meta?: ReactNode; children: ReactNode }) {
+/** A document as a card: kind and number, a status pill, a line of facts, and Close (back to the previous page, or start page). */
+export function DocCard({ kind, number, status, meta, onClose, children }: { kind: string; number: ReactNode; status?: ReactNode; meta?: ReactNode; onClose?: () => void; children: ReactNode }) {
   const router = useRouter();
+  const handleClose = () => {
+    if (onClose) {
+      onClose();
+      return;
+    }
+    try {
+      const prev = sessionStorage.getItem('prodexa.nav.prev');
+      const refPath = document.referrer ? new URL(document.referrer).pathname : '';
+      const hasSameOriginAppRef =
+        Boolean(document.referrer) &&
+        new URL(document.referrer).origin === window.location.origin &&
+        refPath.startsWith('/dashboard');
+      if (window.history.length > 1 && (Boolean(prev) || hasSameOriginAppRef)) {
+        router.back();
+        return;
+      }
+    } catch {
+      // Fall back to dashboard if URL/storage inspection fails
+    }
+    router.push('/dashboard');
+  };
   return (
     <section className="px-doc" aria-label={kind}>
       <header className="px-doc__head">
@@ -26,7 +47,7 @@ export function DocCard({ kind, number, status, meta, children }: { kind: string
         </div>
         {status}
         {meta && <div className="px-doc__meta">{meta}</div>}
-        <button className="px-doc__close" onClick={() => router.push('/dashboard')} title="Close" aria-label="Close document"><X className="h-5 w-5" /></button>
+        <button className="px-doc__close" onClick={handleClose} title="Close" aria-label="Close document"><X className="h-5 w-5" /></button>
       </header>
       {children}
     </section>

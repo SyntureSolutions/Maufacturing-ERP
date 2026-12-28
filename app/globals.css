@@ -579,3 +579,10 @@ h1, h2, h3, .font-heading, .font-display {
 .auth-card__footer a, .auth-link { color: var(--erp-accent); }
 .auth-card__footer a:hover, .auth-link:hover { text-decoration: underline; }
 .auth-note { font-size: 12px; color: var(--erp-muted); }
+
+@media print {
+  .no-print,
+  [role="status"] {
+    display: none !important;
+  }
+}
