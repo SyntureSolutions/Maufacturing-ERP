@@ -6,6 +6,8 @@ import Supplier from '@/models/Supplier';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
 import Invoice from '@/models/Invoice';
+import GRN from '@/models/GRN';
+import PurchaseOrder from '@/models/PurchaseOrder';
 import PurchaseReturn from '@/models/PurchaseReturn';
 import Voucher from '@/models/Voucher';
 
@@ -34,6 +36,8 @@ describe('Purchase Reports API (/api/reports/purchase)', () => {
     asAdmin();
     await Promise.all([
       Invoice.deleteMany({}),
+      GRN.deleteMany({}),
+      PurchaseOrder.deleteMany({}),
       PurchaseReturn.deleteMany({}),
       Voucher.deleteMany({}),
       Supplier.deleteMany({}),
@@ -448,5 +452,185 @@ describe('Purchase Reports API (/api/reports/purchase)', () => {
     expect(billOnly.json.rows).toHaveLength(1);
     expect(billOnly.json.rows[0].docNumber).toBe('BILL-2026-SVC1');
     expect(billOnly.json.rows[0].hsnOrSac).toBe('998719');
+  });
+
+  it('generates Goods Receipt Zoom-In, Item-wise GRN, Party-wise GRN, and PO vs GRN Comparison reports', async () => {
+    const po1 = await PurchaseOrder.create({
+      poNumber: 'PO-2026-001',
+      supplier: supA._id,
+      status: 'PARTIALLY_RECEIVED',
+      orderDate: new Date('2026-05-02T09:00:00.000Z'),
+      expectedDeliveryDate: new Date('2026-05-10T09:00:00.000Z'),
+      items: [
+        { product: mat1._id, quantity: 100, receivedQuantity: 60, unitPrice: 300, totalPrice: 30000 },
+        { product: mat2._id, quantity: 50, receivedQuantity: 55, unitPrice: 150, totalPrice: 7500 },
+      ],
+      totalAmount: 37500,
+    });
+
+    const po2 = await PurchaseOrder.create({
+      poNumber: 'PO-2026-002',
+      supplier: supB._id,
+      status: 'RECEIVED',
+      orderDate: new Date('2026-05-04T09:00:00.000Z'),
+      expectedDeliveryDate: new Date('2026-05-12T09:00:00.000Z'),
+      items: [
+        { product: mat1._id, quantity: 40, receivedQuantity: 40, unitPrice: 350, totalPrice: 14000 },
+      ],
+      totalAmount: 14000,
+    });
+
+    const grn1 = await GRN.create({
+      number: 'GRN-2026-001',
+      po: po1._id,
+      poNumber: po1.poNumber,
+      supplier: supA._id,
+      gateEntryNo: 'GE-501',
+      vendorChallanNo: 'DC-SUPA-77',
+      vehicleNo: 'MH12AB1234',
+      checklist: { quantityVerified: true, packingIntact: true, documentsVerified: true },
+      status: 'PUT_AWAY',
+      inspectedBy: 'QC Lead',
+      items: [
+        {
+          product: mat1._id,
+          orderedQty: 100,
+          receivedQty: 60,
+          unitPrice: 300,
+          inspection: 'PARTIAL',
+          acceptedQty: 55,
+          scrapQty: 2,
+          returnQty: 3,
+          supplierBatchNo: 'BATCH-SS-01',
+          putAway: { warehouse: 'WH1', zone: 'Z1', rack: 'R2', bin: 'B4', at: new Date('2026-05-05T12:00:00.000Z') },
+        },
+        {
+          product: mat2._id,
+          orderedQty: 50,
+          receivedQty: 55,
+          unitPrice: 150,
+          inspection: 'ACCEPTED',
+          acceptedQty: 55,
+          scrapQty: 0,
+          returnQty: 0,
+          supplierBatchNo: 'BATCH-BR-09',
+        },
+      ],
+      createdAt: new Date('2026-05-05T08:00:00.000Z'),
+    });
+
+    await GRN.create({
+      number: 'GRN-2026-002',
+      po: po2._id,
+      poNumber: po2.poNumber,
+      supplier: supB._id,
+      gateEntryNo: 'GE-502',
+      vendorChallanNo: 'DC-SUPB-18',
+      vehicleNo: 'GJ03XY9900',
+      checklist: { quantityVerified: true, packingIntact: true, documentsVerified: true },
+      status: 'QC_DONE',
+      items: [
+        {
+          product: mat1._id,
+          orderedQty: 40,
+          receivedQty: 40,
+          unitPrice: 350,
+          inspection: 'ACCEPTED',
+          acceptedQty: 40,
+          scrapQty: 0,
+          returnQty: 0,
+        },
+      ],
+      createdAt: new Date('2026-05-08T08:00:00.000Z'),
+    });
+
+    // 1. Goods Receipt Zoom-In
+    const zoom = await callPurchaseReport({
+      type: 'grn-zoom',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      grnId: String(grn1._id),
+    });
+    expect(zoom.status).toBe(200);
+    expect(zoom.json.summary.grnCount).toBe(2);
+    expect(zoom.json.selectedGrn.grnNumber).toBe('GRN-2026-001');
+    expect(zoom.json.selectedGrn.gateEntryNo).toBe('GE-501');
+    expect(zoom.json.selectedGrn.vendorChallanNo).toBe('DC-SUPA-77');
+    expect(zoom.json.selectedGrn.linkedBills).toContain('BILL-2026-001');
+    expect(zoom.json.selectedGrn.items).toHaveLength(2);
+    expect(zoom.json.selectedGrn.items[0].putAwayLocation).toBe('WH1 / Z1 / R2 / B4');
+    expect(zoom.json.selectedGrn.receivedQty).toBe(115);
+    expect(zoom.json.selectedGrn.acceptedQty).toBe(110);
+    expect(zoom.json.selectedGrn.rejectedQty).toBe(5);
+
+    // 2. Item-wise Goods Receipt Register
+    const itemGrn = await callPurchaseReport({
+      type: 'grn-item-wise',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(itemGrn.status).toBe(200);
+    expect(itemGrn.json.rows).toHaveLength(2);
+    expect(itemGrn.json.rows[0].sku).toBe('RM-SS304-20');
+    expect(itemGrn.json.rows[0].grnCount).toBe(2);
+    expect(itemGrn.json.rows[0].supplierCount).toBe(2);
+    expect(itemGrn.json.rows[0].receivedQty).toBe(100);
+    expect(itemGrn.json.rows[0].acceptedQty).toBe(95);
+    expect(itemGrn.json.rows[0].rejectedQty).toBe(5);
+    expect(itemGrn.json.rows[0].receivedValue).toBe(32000);
+
+    // 3. Party-wise Goods Receipt Register
+    const partyGrn = await callPurchaseReport({
+      type: 'grn-party-wise',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(partyGrn.status).toBe(200);
+    expect(partyGrn.json.rows).toHaveLength(2);
+    expect(partyGrn.json.rows[0].supplierCode).toBe('SUP-A');
+    expect(partyGrn.json.rows[0].totalReceivedQty).toBe(115);
+    expect(partyGrn.json.rows[0].totalAcceptedQty).toBe(110);
+    expect(partyGrn.json.rows[0].totalRejectedQty).toBe(5);
+    expect(partyGrn.json.rows[0].totalReceivedValue).toBe(26250);
+
+    // 4. PO vs GRN Comparison Report
+    const poGrn = await callPurchaseReport({
+      type: 'po-vs-grn',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(poGrn.status).toBe(200);
+    expect(poGrn.json.summary.poCount).toBe(2);
+    expect(poGrn.json.summary.lineCount).toBe(3);
+    expect(poGrn.json.summary.orderedQty).toBe(190);
+    expect(poGrn.json.summary.receivedQty).toBe(155);
+    expect(poGrn.json.summary.pendingQty).toBe(40);
+    expect(poGrn.json.summary.excessQty).toBe(5);
+    expect(poGrn.json.summary.shortageLineCount).toBe(1);
+    expect(poGrn.json.summary.excessLineCount).toBe(1);
+    expect(poGrn.json.summary.fulfilledLineCount).toBe(1);
+
+    const shortageOnly = await callPurchaseReport({
+      type: 'po-vs-grn',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      varianceStatus: 'SHORTAGE_PENDING',
+    });
+    expect(shortageOnly.status).toBe(200);
+    expect(shortageOnly.json.rows).toHaveLength(1);
+    expect(shortageOnly.json.rows[0].poNumber).toBe('PO-2026-001');
+    expect(shortageOnly.json.rows[0].pendingQty).toBe(40);
+    expect(shortageOnly.json.rows[0].deliveryStatus).toBe('PARTIAL');
+
+    const excessOnly = await callPurchaseReport({
+      type: 'po-vs-grn',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      varianceStatus: 'EXCESS',
+    });
+    expect(excessOnly.status).toBe(200);
+    expect(excessOnly.json.rows).toHaveLength(1);
+    expect(excessOnly.json.rows[0].sku).toBe('RM-BFB-01');
+    expect(excessOnly.json.rows[0].excessQty).toBe(5);
   });
 });

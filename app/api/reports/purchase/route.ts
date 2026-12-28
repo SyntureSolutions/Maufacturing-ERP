@@ -4,6 +4,8 @@ import dbConnect from '@/lib/mongodb';
 import { verifyAuth } from '@/lib/auth';
 import { canViewPurchaseReports } from '@/lib/accessRoles';
 import Invoice from '@/models/Invoice';
+import GRN from '@/models/GRN';
+import PurchaseOrder from '@/models/PurchaseOrder';
 import PurchaseReturn from '@/models/PurchaseReturn';
 import Voucher from '@/models/Voucher';
 import Supplier from '@/models/Supplier';
@@ -13,14 +15,20 @@ import { stateName } from '@/lib/gst';
 import {
   buildDateWisePurchaseRegister,
   buildExpensePurchaseRegister,
+  buildGRNZoomReport,
+  buildItemWiseGRNRegister,
   buildItemWisePurchaseRegister,
+  buildPartyWiseGRNRegister,
+  buildPOVsGRNReport,
   buildPurchaseRegister,
   buildPurchaseReturnRegister,
   PURCHASE_REPORT_TYPES,
   type PurchaseReportType,
   type RawExpenseVoucher,
+  type RawGRNDoc,
   type RawPurchaseBill,
   type RawPurchaseDebitNote,
+  type RawPurchaseOrderDoc,
   type RawPurchaseReturnDoc,
 } from '@/lib/purchaseReports';
 
@@ -57,6 +65,8 @@ export async function GET(req: NextRequest) {
     const status = sp.get('status')?.trim().toUpperCase() || 'ACTIVE';
     const reason = sp.get('reason')?.trim().toUpperCase() || 'ALL';
     const source = sp.get('source')?.trim().toUpperCase() || 'ALL';
+    const grnId = sp.get('grnId')?.trim() || '';
+    const varianceStatus = sp.get('varianceStatus')?.trim().toUpperCase() || 'ALL';
     const q = sp.get('q')?.trim() || '';
 
     if (supplierId && !mongoose.Types.ObjectId.isValid(supplierId)) {
@@ -164,6 +174,110 @@ export async function GET(req: NextRequest) {
         supplierId: supplierId || undefined,
         productId: productId || undefined,
         status,
+        q,
+      });
+
+      return NextResponse.json({
+        type: rawType,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        ...result,
+        filterOptions,
+        company,
+        generatedBy,
+      });
+    }
+
+    if (rawType === 'grn-zoom' || rawType === 'grn-item-wise' || rawType === 'grn-party-wise') {
+      const grnQuery: Record<string, unknown> = {
+        createdAt: { $gte: from, $lte: to },
+      };
+      if (supplierId) grnQuery.supplier = supplierId;
+      if (productId) grnQuery['items.product'] = productId;
+      if (status !== 'ALL' && status !== 'ACTIVE') grnQuery.status = status;
+
+      const grns = (await GRN.find(grnQuery)
+        .populate('supplier', 'name code gstin city address phone')
+        .populate('items.product', 'name sku uom hsnCode')
+        .sort({ createdAt: -1, number: -1 })
+        .lean()) as unknown as RawGRNDoc[];
+
+      let result: Record<string, unknown>;
+      if (rawType === 'grn-zoom') {
+        const grnNumbers = grns.map(g => g.number).filter(Boolean);
+        const linkedBills = grnNumbers.length
+          ? ((await Invoice.find({
+              type: 'PURCHASE',
+              status: { $ne: 'CANCELLED' },
+              grnRefs: { $in: grnNumbers },
+            })
+              .select('invoiceNumber vendorBillNumber grnRefs')
+              .lean()) as unknown as {
+              invoiceNumber: string;
+              vendorBillNumber?: string;
+              grnRefs?: string[];
+            }[])
+          : [];
+
+        const billRefsByGrn = new Map<string, string[]>();
+        for (const b of linkedBills) {
+          const label = b.vendorBillNumber ? `${b.invoiceNumber} (${b.vendorBillNumber})` : b.invoiceNumber;
+          for (const gNum of b.grnRefs || []) {
+            const list = billRefsByGrn.get(gNum) || [];
+            list.push(label);
+            billRefsByGrn.set(gNum, list);
+          }
+        }
+        result = buildGRNZoomReport(grns, billRefsByGrn, {
+          productId: productId || undefined,
+          q,
+          grnId: grnId || undefined,
+        });
+      } else if (rawType === 'grn-item-wise') {
+        result = buildItemWiseGRNRegister(grns, {
+          productId: productId || undefined,
+          q,
+        });
+      } else {
+        result = buildPartyWiseGRNRegister(grns, q);
+      }
+
+      return NextResponse.json({
+        type: rawType,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        ...result,
+        filterOptions,
+        company,
+        generatedBy,
+      });
+    }
+
+    if (rawType === 'po-vs-grn') {
+      const poQuery: Record<string, unknown> = {
+        orderDate: { $gte: from, $lte: to },
+      };
+      if (supplierId) poQuery.supplier = supplierId;
+      if (productId) poQuery['items.product'] = productId;
+      if (status === 'ACTIVE') poQuery.status = { $nin: ['CANCELLED', 'DRAFT'] };
+      else if (status !== 'ALL') poQuery.status = status;
+
+      const pos = (await PurchaseOrder.find(poQuery)
+        .populate('supplier', 'name code gstin')
+        .populate('items.product', 'name sku uom hsnCode')
+        .sort({ orderDate: -1, poNumber: -1 })
+        .lean()) as unknown as RawPurchaseOrderDoc[];
+
+      const poIds = pos.map(p => p._id);
+      const grnsForPos = poIds.length
+        ? ((await GRN.find({ po: { $in: poIds } })
+            .populate('items.product', 'name sku uom hsnCode')
+            .lean()) as unknown as RawGRNDoc[])
+        : [];
+
+      const result = buildPOVsGRNReport(pos, grnsForPos, {
+        productId: productId || undefined,
+        varianceStatus,
         q,
       });
 

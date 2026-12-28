@@ -155,6 +155,10 @@ export const MENU: MenuNode[] = [
           { label: 'Date-wise Purchase Register', href: '/dashboard/reports/purchase?tab=date-wise' },
           { label: 'Expense Purchase Register', href: '/dashboard/reports/purchase?tab=expense-purchase' },
           { label: 'Purchase Return Register', href: '/dashboard/reports/purchase?tab=purchase-return' },
+          { label: 'Goods Receipt Zoom-In', href: '/dashboard/reports/purchase?tab=grn-zoom' },
+          { label: 'Item-wise GRN Register', href: '/dashboard/reports/purchase?tab=grn-item-wise' },
+          { label: 'Party-wise GRN Register', href: '/dashboard/reports/purchase?tab=grn-party-wise' },
+          { label: 'PO vs GRN Report', href: '/dashboard/reports/purchase?tab=po-vs-grn' },
         ],
       },
       {

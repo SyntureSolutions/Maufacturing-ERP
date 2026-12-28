@@ -176,7 +176,7 @@ textarea.px-input { height: auto; min-height: 110px; padding: 8px 10px; resize: 
 .px-btn--accent:hover:not(:disabled) { background: #d85a05; border-color: #d85a05; color: #fff; }
 
 /* ---------- Tabs ---------- */
-.px-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--px-line); }
+.px-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--px-line); }
 .px-tab { position: relative; height: 36px; padding: 0 12px; border: 0; background: none; color: var(--px-muted); font: inherit; font-weight: 600; cursor: pointer; }
 .px-tab:hover { color: var(--px-ink); }
 .px-tab.is-active { color: var(--px-navy); }
