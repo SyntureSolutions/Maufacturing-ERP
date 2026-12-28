@@ -47,6 +47,7 @@ export const ROLE_ACCESS: Record<string, string[]> = {
   '/dashboard/reports': ['ADMIN', 'MANAGER', 'SALES', 'VIEWER', 'FINANCE_MANAGER', 'PRODUCTION_MANAGER', 'HR_MANAGER'],
   '/dashboard/reports/sales': ['ADMIN', 'MANAGER', 'SALES', 'VIEWER', 'FINANCE_MANAGER', 'SUPPLY_CHAIN_MANAGER', 'STAFF'],
   '/dashboard/reports/purchase': ['ADMIN', 'MANAGER', 'FINANCE_MANAGER', 'SUPPLY_CHAIN_MANAGER', 'VIEWER'],
+  '/dashboard/reports/delivery-challans': ['ADMIN', 'MANAGER', 'SALES', 'VIEWER', 'FINANCE_MANAGER', 'SUPPLY_CHAIN_MANAGER', 'STAFF'],
   '/dashboard/approvals': ['ADMIN', 'MANAGER', 'FINANCE_MANAGER', 'SUPPLY_CHAIN_MANAGER', 'HR_MANAGER'],
   '/dashboard/audit': ['ADMIN', 'MANAGER', 'HR_MANAGER'],
 };

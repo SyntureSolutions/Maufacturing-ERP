@@ -153,7 +153,15 @@ export const MENU: MenuNode[] = [
           { label: 'Purchase Register', href: '/dashboard/reports/purchase?tab=purchase-register' },
           { label: 'Item-wise Purchase Register', href: '/dashboard/reports/purchase?tab=item-wise' },
           { label: 'Date-wise Purchase Register', href: '/dashboard/reports/purchase?tab=date-wise' },
+          { label: 'Expense Purchase Register', href: '/dashboard/reports/purchase?tab=expense-purchase' },
           { label: 'Purchase Return Register', href: '/dashboard/reports/purchase?tab=purchase-return' },
+        ],
+      },
+      {
+        label: 'Delivery Challan Reports', href: '/dashboard/reports/delivery-challans', children: [
+          { label: 'Delivery Challan Register', href: '/dashboard/reports/delivery-challans?tab=dc-register' },
+          { label: 'Item-wise DC Register', href: '/dashboard/reports/delivery-challans?tab=item-wise' },
+          { label: 'Party-wise DC Register', href: '/dashboard/reports/delivery-challans?tab=party-wise' },
         ],
       },
       { label: 'Management Reports', href: '/dashboard/reports' },

@@ -314,4 +314,139 @@ describe('Purchase Reports API (/api/reports/purchase)', () => {
     expect(rtvOnly.json.rows[0].poNumber).toBe('PO-2026-001');
     expect(rtvOnly.json.rows[0].reasonLabel).toBe('Surface cracks');
   });
+
+  it('generates Expense Purchase Register covering expense vouchers and non-stock/service bills with tax', async () => {
+    const svcCat = await Category.create({ name: 'Industrial Services', slug: 'industrial-services' });
+    const svcItem = await Product.create({
+      name: 'CNC Spindle Calibration Service',
+      sku: 'SVC-CAL-01',
+      category: svcCat._id,
+      uom: 'job',
+      hsnCode: '998719',
+      productType: 'SERVICE',
+      stockType: 'NON_STOCK',
+      gstRate: 18,
+    });
+
+    // Mixed bill: contains a stockable line (must be excluded) + a SERVICE line (must be included)
+    await Invoice.create({
+      invoiceNumber: 'BILL-2026-SVC1',
+      vendorBillNumber: 'KS/SER/042',
+      poNumber: 'PO-2026-009',
+      type: 'PURCHASE',
+      supplier: supA._id,
+      date: new Date('2026-05-15T10:00:00.000Z'),
+      dueDate: new Date('2026-06-14T10:00:00.000Z'),
+      items: [
+        {
+          product: mat1._id,
+          description: mat1.name,
+          hsnCode: mat1.hsnCode,
+          quantity: 10,
+          unitPrice: 300,
+          taxableValue: 3000,
+          cgstRate: 9,
+          cgstAmount: 270,
+          sgstRate: 9,
+          sgstAmount: 270,
+          totalAmount: 3540,
+        },
+        {
+          product: svcItem._id,
+          description: svcItem.name,
+          hsnCode: '998719',
+          quantity: 1,
+          unitPrice: 5000,
+          taxableValue: 5000,
+          cgstRate: 9,
+          cgstAmount: 450,
+          sgstRate: 9,
+          sgstAmount: 450,
+          totalAmount: 5900,
+        },
+      ],
+      subTotal: 8000,
+      totalCGST: 720,
+      totalSGST: 720,
+      totalIGST: 0,
+      totalAmount: 9440,
+      status: 'ISSUED',
+    });
+
+    // Posted EXPENSE voucher with GST and TDS
+    await Voucher.create({
+      number: 'EXP-2026-001',
+      type: 'EXPENSE',
+      date: new Date('2026-05-18T10:00:00.000Z'),
+      partyType: 'SUPPLIER',
+      partyId: supB._id,
+      partyName: supB.name,
+      taxableAmount: 10000,
+      gstPercent: 18,
+      gstAmount: 1800,
+      tdsAmount: 200,
+      amount: 11800,
+      costCenter: 'CNC Shop',
+      narration: 'Annual machine preventive maintenance',
+      lines: [
+        { accountCode: '5040', accountName: 'Factory Utility & Operating Expenses', debit: 10000, credit: 0 },
+        { accountCode: '1060', accountName: 'Input GST Receivable', debit: 1800, credit: 0 },
+        { accountCode: '2030', accountName: 'TDS Payable', debit: 0, credit: 200 },
+        { accountCode: '1010', accountName: 'Factory HDFC Bank Account', debit: 0, credit: 11600 },
+      ],
+      status: 'POSTED',
+    });
+
+    // Voided EXPENSE voucher excluded under ACTIVE filter
+    await Voucher.create({
+      number: 'EXP-2026-VOID',
+      type: 'EXPENSE',
+      date: new Date('2026-05-19T10:00:00.000Z'),
+      partyType: 'OTHER',
+      partyName: 'Duplicate Entry',
+      taxableAmount: 2000,
+      gstPercent: 18,
+      gstAmount: 360,
+      amount: 2360,
+      status: 'VOIDED',
+    });
+
+    const { status, json } = await callPurchaseReport({
+      type: 'expense-purchase',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(status).toBe(200);
+    expect(json.summary.entryCount).toBe(2);
+    expect(json.summary.docCount).toBe(2);
+    expect(json.summary.voucherCount).toBe(1);
+    expect(json.summary.nonStockBillLineCount).toBe(1);
+    expect(json.summary.taxableValue).toBe(15000);
+    expect(json.summary.gstAmount).toBe(2700);
+    expect(json.summary.tdsAmount).toBe(200);
+    expect(json.summary.totalAmount).toBe(17700);
+    expect(json.summary.netPayable).toBe(17500);
+
+    const voucherOnly = await callPurchaseReport({
+      type: 'expense-purchase',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      source: 'EXPENSE_VOUCHER',
+    });
+    expect(voucherOnly.status).toBe(200);
+    expect(voucherOnly.json.rows).toHaveLength(1);
+    expect(voucherOnly.json.rows[0].docNumber).toBe('EXP-2026-001');
+    expect(voucherOnly.json.rows[0].paymentMode).toBe('Bank');
+
+    const billOnly = await callPurchaseReport({
+      type: 'expense-purchase',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      source: 'NON_STOCK_BILL',
+    });
+    expect(billOnly.status).toBe(200);
+    expect(billOnly.json.rows).toHaveLength(1);
+    expect(billOnly.json.rows[0].docNumber).toBe('BILL-2026-SVC1');
+    expect(billOnly.json.rows[0].hsnOrSac).toBe('998719');
+  });
 });

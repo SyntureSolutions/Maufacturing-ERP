@@ -22,6 +22,7 @@ import type { CompanyPrintInfo } from '@/components/reports/OfficialSalesReportP
 import {
   PURCHASE_REPORT_TYPES,
   type DateWisePurchaseRow,
+  type ExpensePurchaseRow,
   type ItemWisePurchaseRow,
   type PurchaseRegisterRow,
   type PurchaseReportType,
@@ -33,6 +34,8 @@ interface FilterOption {
   name: string;
   code?: string;
   sku?: string;
+  productType?: string;
+  stockType?: string;
 }
 
 interface ReportResponse {
@@ -121,6 +124,7 @@ function PurchaseReportsContent() {
   const [productId, setProductId] = useState('');
   const [statusByTab, setStatusByTab] = useState<Partial<Record<PurchaseReportType, string>>>({});
   const [reason, setReason] = useState('ALL');
+  const [source, setSource] = useState('ALL');
   const [q, setQ] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -156,10 +160,17 @@ function PurchaseReportsContent() {
       status,
     });
     if (supplierId) sp.set('supplierId', supplierId);
-    if (productId && (rep === 'purchase-register' || rep === 'item-wise' || rep === 'purchase-return')) {
+    if (
+      productId &&
+      (rep === 'purchase-register' ||
+        rep === 'item-wise' ||
+        rep === 'expense-purchase' ||
+        rep === 'purchase-return')
+    ) {
       sp.set('productId', productId);
     }
     if (rep === 'purchase-return' && reason !== 'ALL') sp.set('reason', reason);
+    if (rep === 'expense-purchase' && source !== 'ALL') sp.set('source', source);
     if (q.trim()) sp.set('q', q.trim());
 
     fetch(`/api/reports/purchase?${sp.toString()}`, { cache: 'no-store' })
@@ -185,11 +196,18 @@ function PurchaseReportsContent() {
     return () => {
       cancelled = true;
     };
-  }, [rep, from, to, supplierId, productId, status, reason, q, reloadTick]);
+  }, [rep, from, to, supplierId, productId, status, reason, source, q, reloadTick]);
 
   const activeMeta = PURCHASE_REPORT_TYPES.find(t => t.id === rep) || PURCHASE_REPORT_TYPES[0];
   const suppliers = data?.filterOptions?.suppliers || [];
-  const products = data?.filterOptions?.products || [];
+  const allProducts = useMemo(() => data?.filterOptions?.products || [], [data?.filterOptions?.products]);
+  const products = useMemo(
+    () =>
+      rep === 'expense-purchase'
+        ? allProducts.filter(p => p.stockType === 'NON_STOCK' || p.productType === 'SERVICE')
+        : allProducts,
+    [allProducts, rep]
+  );
   const summary = data?.summary || {};
 
   const sortedRows = useMemo(() => {
@@ -259,6 +277,13 @@ function PurchaseReportsContent() {
         ['Date', 'Bill No', 'Vendor Bill No', 'PO No', 'GRN Refs', 'Supplier', 'GSTIN', 'Items', 'Total Qty', 'Taxable Value', 'Total Tax', 'TCS', 'Total Amount', 'Paid', 'Credited', 'Balance Due', 'Status'],
         rows.map(r => [r.date, r.billNumber, r.vendorBillNumber, r.poNumber, r.grnRefs, r.supplierName, r.supplierGstin, r.itemCount, r.totalQuantity, r.taxableValue, r.taxAmount, r.tcsAmount, r.totalAmount, r.amountPaid, r.creditedAmount, r.balanceDue, r.status])
       );
+    } else if (rep === 'expense-purchase') {
+      const rows = sortedRows as unknown as ExpensePurchaseRow[];
+      downloadCsv(
+        `expense-purchase-register-${stamp}`,
+        ['Date', 'Source', 'Doc No', 'Vendor Ref', 'Party / Vendor', 'GSTIN', 'Expense Head / Category', 'Particulars', 'HSN / SAC', 'Cost Centre', 'Payment Mode', 'Taxable Value', 'GST %', 'GST Amount', 'TDS', 'Total Amount', 'Net Payable', 'Status'],
+        rows.map(r => [r.date, r.sourceLabel, r.docNumber, r.vendorBillNumber, r.partyName, r.partyGstin, r.expenseHead, r.description, r.hsnOrSac, r.costCenter, r.paymentMode, r.taxableValue, r.gstPercent, r.gstAmount, r.tdsAmount, r.totalAmount, r.netPayable, r.status])
+      );
     } else {
       const rows = sortedRows as unknown as PurchaseReturnRow[];
       downloadCsv(
@@ -271,8 +296,18 @@ function PurchaseReportsContent() {
 
   const activeSupplierLabel = supplierId ? suppliers.find(s => s._id === supplierId)?.name : undefined;
   const activeProductLabel = productId ? products.find(p => p._id === productId)?.name : undefined;
+  const sourceLabels: Record<string, string> = {
+    ALL: 'All Sources',
+    EXPENSE_VOUCHER: 'Expense Vouchers Only',
+    NON_STOCK_BILL: 'Service / Non-Stock Bills Only',
+  };
   const statusLabels: Record<string, string> = {
-    ACTIVE: rep === 'purchase-return' ? 'Active' : 'Booked (Excl. Draft/Cancelled)',
+    ACTIVE:
+      rep === 'purchase-return'
+        ? 'Active'
+        : rep === 'expense-purchase'
+          ? 'Posted Vouchers & Booked Bills'
+          : 'Booked (Excl. Draft/Cancelled)',
     ISSUED: 'Issued / Unpaid',
     PARTIAL: 'Partial Paid',
     PAID: 'Paid',
@@ -320,6 +355,7 @@ function PurchaseReportsContent() {
           from={from}
           to={to}
           statusLabel={statusLabels[status] || status}
+          sourceLabel={rep === 'expense-purchase' && source !== 'ALL' ? sourceLabels[source] : undefined}
           supplierLabel={activeSupplierLabel}
           productLabel={activeProductLabel}
           searchQuery={q.trim() || undefined}
@@ -374,6 +410,7 @@ function PurchaseReportsContent() {
                   from={from}
                   to={to}
                   statusLabel={statusLabels[status] || status}
+                  sourceLabel={rep === 'expense-purchase' && source !== 'ALL' ? sourceLabels[source] : undefined}
                   supplierLabel={activeSupplierLabel}
                   productLabel={activeProductLabel}
                   searchQuery={q.trim() || undefined}
@@ -482,7 +519,7 @@ function PurchaseReportsContent() {
               ))}
             </select>
 
-            {(rep === 'purchase-register' || rep === 'item-wise' || rep === 'purchase-return') && (
+            {(rep === 'purchase-register' || rep === 'item-wise' || rep === 'expense-purchase' || rep === 'purchase-return') && (
               <select
                 className="px-input"
                 style={{ width: 'auto', minWidth: 180, maxWidth: 260 }}
@@ -490,12 +527,28 @@ function PurchaseReportsContent() {
                 value={productId}
                 onChange={e => setProductId(e.target.value)}
               >
-                <option value="">All Items / Materials</option>
+                <option value="">
+                  {rep === 'expense-purchase' ? 'All Services / Non-Stock Items' : 'All Items / Materials'}
+                </option>
                 {products.map(p => (
                   <option key={p._id} value={p._id}>
                     {p.name} {p.sku ? `(${p.sku})` : ''}
                   </option>
                 ))}
+              </select>
+            )}
+
+            {rep === 'expense-purchase' && (
+              <select
+                className="px-input"
+                style={{ width: 'auto', minWidth: 175 }}
+                aria-label="Filter by expense source"
+                value={source}
+                onChange={e => setSource(e.target.value)}
+              >
+                <option value="ALL">All Non-Stock Sources</option>
+                <option value="EXPENSE_VOUCHER">Expense Vouchers</option>
+                <option value="NON_STOCK_BILL">Service / Non-Stock Bills</option>
               </select>
             )}
 
@@ -533,6 +586,18 @@ function PurchaseReportsContent() {
                   <option value="VOIDED">Voided</option>
                   <option value="ALL">All Statuses</option>
                 </>
+              ) : rep === 'expense-purchase' ? (
+                <>
+                  <option value="ACTIVE">Active (Posted &amp; Booked)</option>
+                  <option value="POSTED">Posted Vouchers</option>
+                  <option value="VOIDED">Voided Vouchers</option>
+                  <option value="ISSUED">Issued / Unpaid Bills</option>
+                  <option value="PARTIAL">Partial Paid Bills</option>
+                  <option value="PAID">Paid Bills</option>
+                  <option value="DRAFT">Draft Bills</option>
+                  <option value="CANCELLED">Cancelled Bills</option>
+                  <option value="ALL">All Statuses</option>
+                </>
               ) : (
                 <>
                   <option value="ACTIVE">Booked (Excl. Draft/Cancelled)</option>
@@ -551,14 +616,14 @@ function PurchaseReportsContent() {
               <input
                 className="px-input"
                 style={{ paddingLeft: 30 }}
-                placeholder="Search bill, PO, GRN, RTV, supplier, item…"
+                placeholder="Search bill, voucher, PO, GRN, supplier, head…"
                 aria-label="Search purchase report"
                 value={q}
                 onChange={e => setQ(e.target.value)}
               />
             </div>
 
-            {(supplierId || productId || q || status !== 'ACTIVE' || (rep === 'purchase-return' && reason !== 'ALL')) && (
+            {(supplierId || productId || q || status !== 'ACTIVE' || (rep === 'purchase-return' && reason !== 'ALL') || (rep === 'expense-purchase' && source !== 'ALL')) && (
               <button
                 type="button"
                 className="px-btn"
@@ -567,6 +632,7 @@ function PurchaseReportsContent() {
                   setProductId('');
                   setStatus('ACTIVE');
                   setReason('ALL');
+                  setSource('ALL');
                   setQ('');
                 }}
               >
@@ -598,6 +664,29 @@ function PurchaseReportsContent() {
               </div>
               <div className="px-tile px-tile--bad">
                 <div className="px-tile__label">Total Return Value</div>
+                <div className="px-tile__value">₹{inr(summary.totalAmount)}</div>
+              </div>
+            </div>
+          ) : rep === 'expense-purchase' ? (
+            <div className="px-tiles">
+              <div className="px-tile">
+                <div className="px-tile__label">Expense Docs</div>
+                <div className="px-tile__value">{summary.docCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Parties / Vendors</div>
+                <div className="px-tile__value">{summary.partyCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Taxable Value</div>
+                <div className="px-tile__value">₹{inr(summary.taxableValue)}</div>
+              </div>
+              <div className="px-tile px-tile--info">
+                <div className="px-tile__label">Total GST Input</div>
+                <div className="px-tile__value">₹{inr(summary.gstAmount)}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Total Expenses</div>
                 <div className="px-tile__value">₹{inr(summary.totalAmount)}</div>
               </div>
             </div>
@@ -942,7 +1031,94 @@ function PurchaseReportsContent() {
               </div>
             )}
 
-            {/* 4. PURCHASE RETURN REGISTER */}
+            {/* 4. EXPENSE PURCHASE REGISTER */}
+            {rep === 'expense-purchase' && (
+              <>
+                <div className="px-table-wrap" style={{ maxHeight: '62vh' }}>
+                  <table className="px-table">
+                    <thead>
+                      <tr>
+                        <th className="px-list__th" onClick={() => toggleSort('date')}>Date {renderSortIcon('date')}</th>
+                        <th className="px-list__th" onClick={() => toggleSort('docNumber')}>Doc / Source {renderSortIcon('docNumber')}</th>
+                        <th className="px-list__th" onClick={() => toggleSort('partyName')}>Party / Vendor {renderSortIcon('partyName')}</th>
+                        <th className="px-list__th" onClick={() => toggleSort('expenseHead')}>Expense Head {renderSortIcon('expenseHead')}</th>
+                        <th>Particulars / Mode</th>
+                        <th>HSN / SAC</th>
+                        <th className="px-list__th num" onClick={() => toggleSort('taxableValue')}>Taxable {renderSortIcon('taxableValue')}</th>
+                        <th className="px-list__th num" onClick={() => toggleSort('gstAmount')}>GST {renderSortIcon('gstAmount')}</th>
+                        <th className="px-list__th num" onClick={() => toggleSort('tdsAmount')}>TDS {renderSortIcon('tdsAmount')}</th>
+                        <th className="px-list__th num" onClick={() => toggleSort('totalAmount')}>Total {renderSortIcon('totalAmount')}</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(sortedRows as unknown as ExpensePurchaseRow[]).map(r => (
+                        <tr key={r.rowId}>
+                          <td>{fmtDate(r.date)}</td>
+                          <td className="font-semibold text-[var(--px-navy)]">
+                            {r.docNumber}
+                            <div className="text-[11px] font-normal text-[var(--px-muted)]">
+                              {[r.sourceLabel, r.vendorBillNumber ? `Ref: ${r.vendorBillNumber}` : ''].filter(Boolean).join(' · ')}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="px-item">
+                              <span>{r.partyName}</span>
+                              {r.partyGstin && <small>{r.partyGstin}</small>}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="px-item">
+                              <span>{r.expenseHead}</span>
+                              {r.costCenter && <small>Cost Centre: {r.costCenter}</small>}
+                            </div>
+                          </td>
+                          <td style={{ maxWidth: 260 }}>
+                            <div className="truncate" title={r.description}>{r.description}</div>
+                            <div className="text-[11px] text-[var(--px-muted)]">{r.paymentMode}</div>
+                          </td>
+                          <td>{r.hsnOrSac || '—'}</td>
+                          <td className="num">₹{inr(r.taxableValue)}</td>
+                          <td className="num">
+                            ₹{inr(r.gstAmount)}
+                            {r.gstPercent > 0 && (
+                              <div className="text-[10.5px] text-[var(--px-muted)]">{r.gstPercent}%</div>
+                            )}
+                          </td>
+                          <td className="num">{r.tdsAmount > 0 ? `₹${inr(r.tdsAmount)}` : '—'}</td>
+                          <td className="num font-semibold text-[var(--px-navy)]">₹{inr(r.totalAmount)}</td>
+                          <td><span className={statusPillClass(r.status)}>{r.status}</span></td>
+                        </tr>
+                      ))}
+                      {!sortedRows.length && (
+                        <tr>
+                          <td colSpan={11} className="px-empty">No non-stock or expense purchases matched the selected filters.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                    {sortedRows.length > 0 && (
+                      <tfoot>
+                        <tr className="px-list__total">
+                          <td colSpan={6}>Total ({summary.entryCount} entries across {summary.docCount} docs)</td>
+                          <td className="num">₹{inr(summary.taxableValue)}</td>
+                          <td className="num">₹{inr(summary.gstAmount)}</td>
+                          <td className="num">{summary.tdsAmount > 0 ? `₹${inr(summary.tdsAmount)}` : '—'}</td>
+                          <td className="num">₹{inr(summary.totalAmount)}</td>
+                          <td />
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+                {summary.tdsAmount > 0 && (
+                  <p className="mt-2 text-xs text-[var(--px-muted)]">
+                    Net Payable after TDS (₹{inr(summary.tdsAmount)}): <strong>₹{inr(summary.netPayable)}</strong>
+                  </p>
+                )}
+              </>
+            )}
+
+            {/* 5. PURCHASE RETURN REGISTER */}
             {rep === 'purchase-return' && (
               <div className="px-table-wrap" style={{ maxHeight: '62vh' }}>
                 <table className="px-table">

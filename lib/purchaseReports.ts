@@ -2,6 +2,7 @@ export type PurchaseReportType =
   | 'purchase-register'
   | 'item-wise'
   | 'date-wise'
+  | 'expense-purchase'
   | 'purchase-return';
 
 export const PURCHASE_REPORT_TYPES: {
@@ -32,6 +33,13 @@ export const PURCHASE_REPORT_TYPES: {
       'Chronological register of vendor bills with taxable value, GST input, payments, credits, and payable balances for daily verification.',
   },
   {
+    id: 'expense-purchase',
+    label: 'Expense Purchase Register',
+    shortLabel: 'Expense Purchase',
+    description:
+      'Non-stock purchases such as services and operating expense vouchers with expense heads, taxable value, GST input, and TDS.',
+  },
+  {
     id: 'purchase-return',
     label: 'Purchase Return Register',
     shortLabel: 'Purchase Return',
@@ -41,7 +49,17 @@ export const PURCHASE_REPORT_TYPES: {
 ];
 
 export interface RawPurchaseItem {
-  product?: { _id?: unknown; name?: string; sku?: string; uom?: string; hsnCode?: string } | unknown;
+  product?:
+    | {
+        _id?: unknown;
+        name?: string;
+        sku?: string;
+        uom?: string;
+        hsnCode?: string;
+        productType?: string;
+        stockType?: string;
+      }
+    | unknown;
   description?: string;
   hsnCode?: string;
   quantity?: number;
@@ -910,6 +928,321 @@ export function buildPurchaseReturnRegister(
       totalAmount: r2(acc.totalAmount + r.totalAmount),
     }),
     { returnCount: 0, supplierCount: 0, totalQuantity: 0, taxableAmount: 0, gstAmount: 0, totalAmount: 0 }
+  );
+
+  return { rows, summary };
+}
+
+export interface RawExpenseVoucher {
+  _id: unknown;
+  number: string;
+  date: Date | string;
+  partyType?: string;
+  partyId?: unknown;
+  partyName?: string;
+  refDoc?: { kind?: string; number?: string; date?: Date | string };
+  amount: number;
+  taxableAmount?: number;
+  gstPercent?: number;
+  gstAmount?: number;
+  tdsAmount?: number;
+  lines?: { accountCode?: string; accountName?: string; debit?: number; credit?: number }[];
+  narration?: string;
+  costCenter?: string;
+  category?: string;
+  status: string;
+}
+
+export interface ExpensePurchaseRow {
+  rowId: string;
+  source: 'EXPENSE_VOUCHER' | 'NON_STOCK_BILL';
+  sourceLabel: string;
+  docNumber: string;
+  vendorBillNumber: string;
+  date: string;
+  partyId: string;
+  partyName: string;
+  partyGstin: string;
+  expenseHead: string;
+  description: string;
+  hsnOrSac: string;
+  costCenter: string;
+  paymentMode: string;
+  taxableValue: number;
+  gstPercent: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  gstAmount: number;
+  tdsAmount: number;
+  totalAmount: number;
+  netPayable: number;
+  status: string;
+}
+
+function isNonStockOrServiceProduct(item: RawPurchaseItem): boolean {
+  if (!item.product) return true; // service / job-work line without an item ref
+  const p = item.product && typeof item.product === 'object' ? (item.product as Record<string, unknown>) : null;
+  if (!p) return false;
+  return p.productType === 'SERVICE' || p.stockType === 'NON_STOCK';
+}
+
+function inferVoucherExpenseHead(v: RawExpenseVoucher): string {
+  const debitLine = (v.lines || []).find(
+    l => Number(l.debit || 0) > 0 && l.accountCode !== '1060'
+  );
+  if (!debitLine) return v.category || 'Operating Expense';
+  return debitLine.accountName
+    ? `${debitLine.accountCode || ''} · ${debitLine.accountName}`.replace(/^\s*·\s*/, '')
+    : debitLine.accountCode || v.category || 'Operating Expense';
+}
+
+function inferVoucherPaymentMode(v: RawExpenseVoucher): string {
+  const creditLine = (v.lines || []).find(
+    l => Number(l.credit || 0) > 0 && l.accountCode !== '2030'
+  );
+  const code = creditLine?.accountCode || '';
+  if (code === '1010') return 'Bank';
+  if (code === '1005') return 'Cash';
+  if (code === '1006') return 'Petty Cash';
+  if (code === '2010') return 'On Credit (AP)';
+  return creditLine?.accountName || 'Booked';
+}
+
+export function buildExpensePurchaseRegister(
+  vouchers: RawExpenseVoucher[],
+  bills: RawPurchaseBill[],
+  supplierMetaById: Map<string, { name?: string; code?: string; gstin?: string }>,
+  opts: {
+    source?: string;
+    supplierId?: string;
+    productId?: string;
+    status?: string;
+    q?: string;
+  } = {}
+) {
+  const rows: ExpensePurchaseRow[] = [];
+  const docSet = new Set<string>();
+  const partySet = new Set<string>();
+  const wantedSource = (opts.source || 'ALL').toUpperCase();
+  const wantedStatus = (opts.status || 'ACTIVE').toUpperCase();
+
+  // 1. Expense Vouchers (services, overheads, utility & admin expenses with GST/TDS)
+  if (wantedSource === 'ALL' || wantedSource === 'EXPENSE_VOUCHER') {
+    for (const v of vouchers) {
+      if (opts.productId) continue; // vouchers don't map to an item master product
+
+      if (wantedStatus === 'ACTIVE' && v.status !== 'POSTED') continue;
+      if (wantedStatus !== 'ALL' && wantedStatus !== 'ACTIVE' && v.status !== wantedStatus) continue;
+
+      const partyId = v.partyId ? String(v.partyId) : '';
+      if (opts.supplierId && partyId !== opts.supplierId) continue;
+
+      const supMeta = partyId ? supplierMetaById.get(partyId) : undefined;
+      const partyName = String(
+        v.partyName || supMeta?.name || (v.partyType === 'OTHER' ? 'General / Ledger Expense' : 'Direct Expense')
+      );
+      const partyGstin = String(supMeta?.gstin || '');
+      const expenseHead = inferVoucherExpenseHead(v);
+      const paymentMode = inferVoucherPaymentMode(v);
+      const description = v.narration || v.category || expenseHead;
+      const vendorBillNumber = v.refDoc?.number || '';
+
+      const taxableValue = r2(
+        v.taxableAmount != null
+          ? Number(v.taxableAmount)
+          : Math.max(0, Number(v.amount || 0) - Number(v.gstAmount || 0))
+      );
+      const gstAmount = r2(
+        v.gstAmount != null
+          ? Number(v.gstAmount)
+          : Math.max(0, Number(v.amount || 0) - taxableValue)
+      );
+      const gstPercent =
+        v.gstPercent != null
+          ? Number(v.gstPercent)
+          : taxableValue > 0
+            ? r2((gstAmount / taxableValue) * 100)
+            : 0;
+      const tdsAmount = r2(Number(v.tdsAmount || 0));
+      const totalAmount = r2(Number(v.amount || taxableValue + gstAmount));
+      const netPayable = r2(Math.max(0, totalAmount - tdsAmount));
+
+      if (
+        !matchesSearch(
+          [
+            v.number,
+            vendorBillNumber,
+            partyName,
+            partyGstin,
+            supMeta?.code,
+            expenseHead,
+            description,
+            v.costCenter,
+            v.category,
+            paymentMode,
+          ],
+          opts.q
+        )
+      ) {
+        continue;
+      }
+
+      docSet.add(`V:${String(v._id)}`);
+      if (partyId || partyName) partySet.add(partyId || partyName);
+
+      rows.push({
+        rowId: `v-${String(v._id)}`,
+        source: 'EXPENSE_VOUCHER',
+        sourceLabel: 'Expense Voucher',
+        docNumber: v.number,
+        vendorBillNumber,
+        date: isoDay(v.date),
+        partyId,
+        partyName,
+        partyGstin,
+        expenseHead,
+        description,
+        hsnOrSac: '',
+        costCenter: v.costCenter || '',
+        paymentMode,
+        taxableValue,
+        gstPercent,
+        cgstAmount: 0,
+        sgstAmount: 0,
+        igstAmount: 0,
+        gstAmount,
+        tdsAmount,
+        totalAmount,
+        netPayable,
+        status: v.status,
+      });
+    }
+  }
+
+  // 2. Non-Stock & Service Purchase Bills (Vendor Bills with SERVICE / NON_STOCK items or unlinked service lines)
+  if (wantedSource === 'ALL' || wantedSource === 'NON_STOCK_BILL') {
+    for (const bill of bills) {
+      if (wantedStatus === 'ACTIVE' && ['CANCELLED', 'DRAFT'].includes(bill.status)) continue;
+      if (wantedStatus !== 'ALL' && wantedStatus !== 'ACTIVE' && bill.status !== wantedStatus) continue;
+
+      const sup = resolveSupplier(bill);
+      if (opts.supplierId && sup.supplierId !== opts.supplierId) continue;
+
+      const billItems = bill.items || [];
+      billItems.forEach((item, idx) => {
+        if (!isNonStockOrServiceProduct(item)) return;
+
+        const prod = resolveProduct(item);
+        if (opts.productId && prod.productId !== opts.productId) return;
+
+        const qty = Number(item.quantity || 0);
+        const rate = r2(Number(item.unitPrice || 0));
+        const taxableValue = r2(Number(item.taxableValue ?? qty * rate));
+        const cgstAmount = r2(Number(item.cgstAmount || 0));
+        const sgstAmount = r2(Number(item.sgstAmount || 0));
+        const igstAmount = r2(Number(item.igstAmount || 0));
+        const gstAmount = r2(cgstAmount + sgstAmount + igstAmount);
+        const totalAmount = r2(Number(item.totalAmount ?? taxableValue + gstAmount));
+        const gstPercent =
+          taxableValue > 0
+            ? r2(Number(item.cgstRate || 0) + Number(item.sgstRate || 0) + Number(item.igstRate || 0) || (gstAmount / taxableValue) * 100)
+            : 0;
+        const pObj = item.product && typeof item.product === 'object' ? (item.product as Record<string, unknown>) : null;
+        const expenseHead =
+          pObj?.productType === 'SERVICE'
+            ? 'Service Procurement'
+            : pObj?.stockType === 'NON_STOCK'
+              ? 'Non-Stock Consumable'
+              : 'Service / Non-Stock Bill';
+        const description =
+          item.description && item.description !== prod.productName
+            ? `${prod.productName} — ${item.description}`
+            : prod.productName;
+
+        if (
+          !matchesSearch(
+            [
+              bill.invoiceNumber,
+              bill.vendorBillNumber,
+              bill.poNumber,
+              sup.supplierName,
+              sup.supplierCode,
+              sup.supplierGstin,
+              expenseHead,
+              description,
+              prod.sku,
+              prod.hsnCode,
+            ],
+            opts.q
+          )
+        ) {
+          return;
+        }
+
+        docSet.add(`B:${String(bill._id)}`);
+        if (sup.supplierId || sup.supplierName) partySet.add(sup.supplierId || sup.supplierName);
+
+        rows.push({
+          rowId: `b-${String(bill._id)}-${idx}`,
+          source: 'NON_STOCK_BILL',
+          sourceLabel: 'Service / Non-Stock Bill',
+          docNumber: bill.invoiceNumber,
+          vendorBillNumber: bill.vendorBillNumber || '',
+          date: isoDay(bill.date),
+          partyId: sup.supplierId,
+          partyName: sup.supplierName,
+          partyGstin: sup.supplierGstin,
+          expenseHead,
+          description,
+          hsnOrSac: prod.hsnCode,
+          costCenter: bill.poNumber ? `PO ${bill.poNumber}` : '',
+          paymentMode: bill.status === 'PAID' ? 'Settled' : 'Vendor Payable',
+          taxableValue,
+          gstPercent,
+          cgstAmount,
+          sgstAmount,
+          igstAmount,
+          gstAmount,
+          tdsAmount: 0,
+          totalAmount,
+          netPayable: totalAmount,
+          status: bill.status,
+        });
+      });
+    }
+  }
+
+  rows.sort((a, b) => {
+    if (a.date !== b.date) return b.date.localeCompare(a.date);
+    return b.docNumber.localeCompare(a.docNumber);
+  });
+
+  const summary = rows.reduce(
+    (acc, r) => ({
+      entryCount: acc.entryCount + 1,
+      docCount: docSet.size,
+      partyCount: partySet.size,
+      voucherCount: acc.voucherCount + (r.source === 'EXPENSE_VOUCHER' ? 1 : 0),
+      nonStockBillLineCount: acc.nonStockBillLineCount + (r.source === 'NON_STOCK_BILL' ? 1 : 0),
+      taxableValue: r2(acc.taxableValue + r.taxableValue),
+      gstAmount: r2(acc.gstAmount + r.gstAmount),
+      tdsAmount: r2(acc.tdsAmount + r.tdsAmount),
+      totalAmount: r2(acc.totalAmount + r.totalAmount),
+      netPayable: r2(acc.netPayable + r.netPayable),
+    }),
+    {
+      entryCount: 0,
+      docCount: 0,
+      partyCount: 0,
+      voucherCount: 0,
+      nonStockBillLineCount: 0,
+      taxableValue: 0,
+      gstAmount: 0,
+      tdsAmount: 0,
+      totalAmount: 0,
+      netPayable: 0,
+    }
   );
 
   return { rows, summary };

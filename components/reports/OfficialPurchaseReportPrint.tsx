@@ -2,6 +2,7 @@
 
 import type {
   DateWisePurchaseRow,
+  ExpensePurchaseRow,
   ItemWisePurchaseRow,
   PurchaseRegisterRow,
   PurchaseReportType,
@@ -15,6 +16,7 @@ interface OfficialPurchaseReportPrintProps {
   from: string;
   to: string;
   statusLabel: string;
+  sourceLabel?: string;
   supplierLabel?: string;
   productLabel?: string;
   searchQuery?: string;
@@ -46,6 +48,7 @@ export default function OfficialPurchaseReportPrint({
   from,
   to,
   statusLabel,
+  sourceLabel,
   supplierLabel,
   productLabel,
   searchQuery,
@@ -68,25 +71,33 @@ export default function OfficialPurchaseReportPrint({
           ['Base Value', `₹${inr(summary.taxableAmount)}`],
           ['Total Return Value', `₹${inr(summary.totalAmount)}`],
         ]
-      : [
-          [
-            reportType === 'item-wise' ? 'Distinct Items' : 'Total Bills',
-            String(reportType === 'item-wise' ? (summary.itemCount ?? 0) : (summary.billCount ?? 0)),
-          ],
-          ['Total Quantity', qtyFmt(summary.totalQuantity)],
-          [
-            'Taxable Value',
-            `₹${inr(reportType === 'purchase-register' ? summary.lineTaxable : summary.taxableValue)}`,
-          ],
-          [
-            'Total GST Input',
-            `₹${inr(reportType === 'purchase-register' ? summary.lineTax : summary.taxAmount)}`,
-          ],
-          [
-            'Total Purchases',
-            `₹${inr(reportType === 'purchase-register' ? summary.billGrandTotal : summary.totalAmount)}`,
-          ],
-        ];
+      : reportType === 'expense-purchase'
+        ? [
+            ['Expense Docs', String(summary.docCount ?? 0)],
+            ['Parties / Vendors', String(summary.partyCount ?? 0)],
+            ['Taxable Value', `₹${inr(summary.taxableValue)}`],
+            ['GST Input Tax', `₹${inr(summary.gstAmount)}`],
+            ['Total Expenses', `₹${inr(summary.totalAmount)}`],
+          ]
+        : [
+            [
+              reportType === 'item-wise' ? 'Distinct Items' : 'Total Bills',
+              String(reportType === 'item-wise' ? (summary.itemCount ?? 0) : (summary.billCount ?? 0)),
+            ],
+            ['Total Quantity', qtyFmt(summary.totalQuantity)],
+            [
+              'Taxable Value',
+              `₹${inr(reportType === 'purchase-register' ? summary.lineTaxable : summary.taxableValue)}`,
+            ],
+            [
+              'Total GST Input',
+              `₹${inr(reportType === 'purchase-register' ? summary.lineTax : summary.taxAmount)}`,
+            ],
+            [
+              'Total Purchases',
+              `₹${inr(reportType === 'purchase-register' ? summary.billGrandTotal : summary.totalAmount)}`,
+            ],
+          ];
 
   const th =
     'border border-slate-400 bg-[#edf2f7] px-1.5 py-1.5 text-left text-[8.5px] font-bold uppercase tracking-tight text-[#16243f] leading-tight';
@@ -143,6 +154,7 @@ export default function OfficialPurchaseReportPrint({
             </div>
             <div className="text-[9px] text-slate-700">
               <strong>Status:</strong> {statusLabel}
+              {sourceLabel ? ` · Source: ${sourceLabel}` : ''}
               {supplierLabel ? ` · Supplier: ${supplierLabel}` : ''}
               {productLabel ? ` · Item: ${productLabel}` : ''}
               {searchQuery ? ` · Search: "${searchQuery}"` : ''}
@@ -429,7 +441,91 @@ export default function OfficialPurchaseReportPrint({
         </table>
       )}
 
-      {/* 4. Purchase Return Register */}
+      {/* 4. Expense Purchase Register */}
+      {reportType === 'expense-purchase' && (
+        <table className="print-table w-full table-fixed border-collapse">
+          <colgroup>
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '8%' }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th className={th}>Date</th>
+              <th className={th}>Doc / Ref</th>
+              <th className={th}>Party / Vendor</th>
+              <th className={th}>Expense Head</th>
+              <th className={th}>Particulars</th>
+              <th className={thR}>Taxable</th>
+              <th className={thR}>GST</th>
+              <th className={thR}>TDS</th>
+              <th className={thR}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(rows as ExpensePurchaseRow[]).map(r => (
+              <tr key={r.rowId}>
+                <td className={`${td} whitespace-nowrap`}>{fmtDate(r.date)}</td>
+                <td className={td}>
+                  <div className="font-semibold">{r.docNumber}</div>
+                  <div className="text-[8px] text-slate-500">
+                    {[r.vendorBillNumber, r.sourceLabel, r.status].filter(Boolean).join(' · ')}
+                  </div>
+                </td>
+                <td className={td}>
+                  <div className="font-medium">{r.partyName}</div>
+                  {r.partyGstin && <div className="text-[8px] text-slate-500">{r.partyGstin}</div>}
+                </td>
+                <td className={td}>
+                  <div>{r.expenseHead}</div>
+                  <div className="text-[8px] text-slate-500">
+                    {[r.hsnOrSac ? `HSN/SAC ${r.hsnOrSac}` : '', r.costCenter].filter(Boolean).join(' · ')}
+                  </div>
+                </td>
+                <td className={td}>
+                  <div>{r.description}</div>
+                  <div className="text-[8px] text-slate-500">{r.paymentMode}</div>
+                </td>
+                <td className={tdR}>{inr(r.taxableValue)}</td>
+                <td className={tdR}>
+                  <div>{inr(r.gstAmount)}</div>
+                  {r.gstPercent > 0 && <div className="text-[7.5px] text-slate-500">{r.gstPercent}%</div>}
+                </td>
+                <td className={tdR}>{r.tdsAmount > 0 ? inr(r.tdsAmount) : '—'}</td>
+                <td className={`${tdR} font-semibold`}>{inr(r.totalAmount)}</td>
+              </tr>
+            ))}
+            {!rows.length && (
+              <tr>
+                <td colSpan={9} className={`${td} text-center py-6 text-slate-500`}>
+                  No non-stock or expense purchases found for the selected criteria.
+                </td>
+              </tr>
+            )}
+          </tbody>
+          {rows.length > 0 && (
+            <tfoot>
+              <tr>
+                <td colSpan={5} className={tf}>
+                  Total ({summary.entryCount} entries across {summary.docCount} docs)
+                </td>
+                <td className={tfR}>₹{inr(summary.taxableValue)}</td>
+                <td className={tfR}>₹{inr(summary.gstAmount)}</td>
+                <td className={tfR}>{summary.tdsAmount > 0 ? `₹${inr(summary.tdsAmount)}` : '—'}</td>
+                <td className={tfR}>₹{inr(summary.totalAmount)}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      )}
+
+      {/* 5. Purchase Return Register */}
       {reportType === 'purchase-return' && (
         <table className="print-table w-full table-fixed border-collapse">
           <colgroup>

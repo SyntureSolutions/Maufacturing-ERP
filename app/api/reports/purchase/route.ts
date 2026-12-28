@@ -12,11 +12,13 @@ import CompanySettings from '@/models/CompanySettings';
 import { stateName } from '@/lib/gst';
 import {
   buildDateWisePurchaseRegister,
+  buildExpensePurchaseRegister,
   buildItemWisePurchaseRegister,
   buildPurchaseRegister,
   buildPurchaseReturnRegister,
   PURCHASE_REPORT_TYPES,
   type PurchaseReportType,
+  type RawExpenseVoucher,
   type RawPurchaseBill,
   type RawPurchaseDebitNote,
   type RawPurchaseReturnDoc,
@@ -54,6 +56,7 @@ export async function GET(req: NextRequest) {
     const productId = sp.get('productId')?.trim() || '';
     const status = sp.get('status')?.trim().toUpperCase() || 'ACTIVE';
     const reason = sp.get('reason')?.trim().toUpperCase() || 'ALL';
+    const source = sp.get('source')?.trim().toUpperCase() || 'ALL';
     const q = sp.get('q')?.trim() || '';
 
     if (supplierId && !mongoose.Types.ObjectId.isValid(supplierId)) {
@@ -66,8 +69,8 @@ export async function GET(req: NextRequest) {
     await dbConnect();
 
     const [suppliersList, productsList, companyDoc] = await Promise.all([
-      Supplier.find({ isActive: true }).select('name code').sort({ name: 1 }).lean(),
-      Product.find({ isActive: true }).select('name sku').sort({ name: 1 }).lean(),
+      Supplier.find({}).select('name code gstin isActive').sort({ name: 1 }).lean(),
+      Product.find({ isActive: true }).select('name sku productType stockType').sort({ name: 1 }).lean(),
       CompanySettings.findOne({ key: 'company' }).lean(),
     ]);
 
@@ -102,17 +105,78 @@ export async function GET(req: NextRequest) {
     const generatedBy = String(user.name || user.email || 'Authorized User');
 
     const filterOptions = {
-      suppliers: suppliersList.map((s: { _id: unknown; name?: string; code?: string }) => ({
-        _id: String(s._id),
-        name: String(s.name || ''),
-        code: String(s.code || ''),
-      })),
-      products: productsList.map((p: { _id: unknown; name?: string; sku?: string }) => ({
-        _id: String(p._id),
-        name: String(p.name || ''),
-        sku: String(p.sku || ''),
-      })),
+      suppliers: suppliersList
+        .filter((s: { isActive?: boolean }) => s.isActive !== false)
+        .map((s: { _id: unknown; name?: string; code?: string }) => ({
+          _id: String(s._id),
+          name: String(s.name || ''),
+          code: String(s.code || ''),
+        })),
+      products: productsList.map(
+        (p: { _id: unknown; name?: string; sku?: string; productType?: string; stockType?: string }) => ({
+          _id: String(p._id),
+          name: String(p.name || ''),
+          sku: String(p.sku || ''),
+          productType: p.productType || '',
+          stockType: p.stockType || 'STOCKABLE',
+        })
+      ),
     };
+
+    if (rawType === 'expense-purchase') {
+      const voucherQuery: Record<string, unknown> = {
+        type: 'EXPENSE',
+        date: { $gte: from, $lte: to },
+      };
+      if (supplierId) voucherQuery.partyId = supplierId;
+
+      const expBillQuery: Record<string, unknown> = {
+        type: 'PURCHASE',
+        date: { $gte: from, $lte: to },
+      };
+      if (supplierId) expBillQuery.supplier = supplierId;
+      if (productId) expBillQuery['items.product'] = productId;
+
+      const [expenseVouchers, purchaseBills] = await Promise.all([
+        source === 'NON_STOCK_BILL'
+          ? Promise.resolve([] as RawExpenseVoucher[])
+          : (Voucher.find(voucherQuery)
+              .sort({ date: -1, number: -1 })
+              .lean() as unknown as Promise<RawExpenseVoucher[]>),
+        source === 'EXPENSE_VOUCHER'
+          ? Promise.resolve([] as RawPurchaseBill[])
+          : (Invoice.find(expBillQuery)
+              .populate('supplier', 'name code gstin city stateCode')
+              .populate('items.product', 'name sku uom hsnCode productType stockType')
+              .sort({ date: -1, invoiceNumber: -1 })
+              .lean() as unknown as Promise<RawPurchaseBill[]>),
+      ]);
+
+      const supplierMetaById = new Map<string, { name?: string; code?: string; gstin?: string }>(
+        suppliersList.map((s: { _id: unknown; name?: string; code?: string; gstin?: string }) => [
+          String(s._id),
+          { name: s.name, code: s.code, gstin: s.gstin },
+        ])
+      );
+
+      const result = buildExpensePurchaseRegister(expenseVouchers, purchaseBills, supplierMetaById, {
+        source,
+        supplierId: supplierId || undefined,
+        productId: productId || undefined,
+        status,
+        q,
+      });
+
+      return NextResponse.json({
+        type: rawType,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        ...result,
+        filterOptions,
+        company,
+        generatedBy,
+      });
+    }
 
     if (rawType === 'purchase-return') {
       const rtvQuery: Record<string, unknown> = {
