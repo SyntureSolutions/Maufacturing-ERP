@@ -8,9 +8,12 @@ import type {
   ItemWisePurchaseRow,
   PartyWiseGRNRow,
   POVsGRNRow,
+  POZoomRow,
   PurchaseRegisterRow,
   PurchaseReportType,
   PurchaseReturnRow,
+  PurchaseTaxDetailRow,
+  PurchaseTaxSummaryRow,
 } from '@/lib/purchaseReports';
 import type { CompanyPrintInfo } from '@/components/reports/OfficialSalesReportPrint';
 
@@ -29,8 +32,10 @@ interface OfficialPurchaseReportPrintProps {
   generatedBy?: string;
   generatedAt?: string;
   preview?: boolean;
+  selectedPo?: POZoomRow | null;
   selectedGrn?: GRNZoomRow | null;
   rows: unknown[];
+  detailRows?: PurchaseTaxDetailRow[];
   summary: Record<string, number>;
 }
 
@@ -63,8 +68,10 @@ export default function OfficialPurchaseReportPrint({
   generatedBy,
   generatedAt,
   preview = false,
+  selectedPo,
   selectedGrn,
   rows,
+  detailRows,
   summary,
 }: OfficialPurchaseReportPrintProps) {
   const coName = company?.legalName || 'Prodexa Manufacturing ERP';
@@ -87,7 +94,31 @@ export default function OfficialPurchaseReportPrint({
             ['GST Input Tax', `₹${inr(summary.gstAmount)}`],
             ['Total Expenses', `₹${inr(summary.totalAmount)}`],
           ]
-        : reportType === 'grn-zoom'
+        : reportType === 'purchase-tax'
+          ? [
+              ['Tax Categories', String(summary.slabCount ?? 0)],
+              ['Purchase Docs', String(summary.docCount ?? 0)],
+              ['Taxable Value', `₹${inr(summary.taxableValue)}`],
+              ['Total Input GST', `₹${inr(summary.totalTax)}`],
+              ['Net ITC Available', `₹${inr(summary.netItcAvailable ?? summary.totalTax)}`],
+            ]
+          : reportType === 'po-zoom'
+          ? selectedPo
+            ? [
+                ['PO Number', selectedPo.poNumber],
+                ['Order Status', selectedPo.status.replace('_', ' ')],
+                ['Ordered / Recv', `${qtyFmt(selectedPo.orderedQty)} / ${qtyFmt(selectedPo.receivedQty)}`],
+                ['Pending / Billed', `${qtyFmt(selectedPo.pendingQty)} / ${qtyFmt(selectedPo.billedQty)}`],
+                ['Order Value', `₹${inr(selectedPo.totalAmount)}`],
+              ]
+            : [
+                ['Matching POs', String(summary.poCount ?? 0)],
+                ['Order Lines', String(summary.itemLines ?? 0)],
+                ['Ordered Qty', qtyFmt(summary.orderedQty)],
+                ['Received Qty', qtyFmt(summary.receivedQty)],
+                ['Total Value', `₹${inr(summary.totalAmount)}`],
+              ]
+          : reportType === 'grn-zoom'
           ? selectedGrn
             ? [
                 ['GRN No', selectedGrn.grnNumber],
@@ -660,6 +691,114 @@ export default function OfficialPurchaseReportPrint({
         </table>
       )}
 
+      {/* 5b. Purchase Order Zoom-In */}
+      {reportType === 'po-zoom' && (
+        selectedPo ? (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2 text-[9px]">
+              <div className="border border-slate-300 bg-[#fafbfd] p-2 space-y-0.5">
+                <div className="text-[8px] font-bold uppercase text-slate-500">Supplier Details</div>
+                <div className="text-[10.5px] font-bold text-[#16243f]">
+                  {selectedPo.supplierName} {selectedPo.supplierCode ? `(${selectedPo.supplierCode})` : ''}
+                </div>
+                {selectedPo.supplierGstin && <div><strong>GSTIN:</strong> {selectedPo.supplierGstin}</div>}
+                {(selectedPo.supplierAddress || selectedPo.supplierCity) && (
+                  <div>{[selectedPo.supplierAddress, selectedPo.supplierCity].filter(Boolean).join(', ')}</div>
+                )}
+                {selectedPo.supplierPhone && <div><strong>Phone:</strong> {selectedPo.supplierPhone}</div>}
+              </div>
+              <div className="border border-slate-300 bg-[#fafbfd] p-2 space-y-0.5">
+                <div className="text-[8px] font-bold uppercase text-slate-500">Order &amp; Fulfillment References</div>
+                <div><strong>PO No:</strong> {selectedPo.poNumber} · <strong>Order Date:</strong> {fmtDate(selectedPo.orderDate)}</div>
+                <div>
+                  <strong>Expected:</strong> {fmtDate(selectedPo.expectedDeliveryDate)} · <strong>Source:</strong> {selectedPo.sourceType}
+                </div>
+                <div>
+                  <strong>Status:</strong> {selectedPo.status} · <strong>Fill:</strong> {selectedPo.fulfillmentPct.toFixed(1)}%
+                  {selectedPo.approvedByName ? ` · Appr: ${selectedPo.approvedByName}` : ''}
+                </div>
+                <div><strong>Linked GRNs:</strong> {selectedPo.grnNumbers || 'None yet'}</div>
+                <div><strong>Linked Bills:</strong> {selectedPo.billNumbers || 'None yet'}</div>
+              </div>
+            </div>
+
+            <table className="print-table w-full table-fixed border-collapse">
+              <colgroup>
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '28%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '11%' }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th className={th}>Line</th>
+                  <th className={th}>Material / SKU / HSN</th>
+                  <th className={th}>Due Date</th>
+                  <th className={thR}>Ordered</th>
+                  <th className={thR}>Received</th>
+                  <th className={thR}>Billed</th>
+                  <th className={thR}>Pending</th>
+                  <th className={thR}>Rate</th>
+                  <th className={thR}>Line Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedPo.items.map(it => (
+                  <tr key={it.lineNo}>
+                    <td className={td}>{it.lineNo}</td>
+                    <td className={td}>
+                      <div className="font-semibold">{it.itemName}</div>
+                      <div className="text-[8px] text-slate-500">
+                        {[it.sku, it.hsnCode ? `HSN ${it.hsnCode}` : '', it.discountPercent > 0 ? `Disc ${it.discountPercent}%` : ''].filter(Boolean).join(' · ')}
+                      </div>
+                    </td>
+                    <td className={`${td} whitespace-nowrap`}>{fmtDate(it.deliveryDate)}</td>
+                    <td className={`${tdR} font-semibold`}>{qtyFmt(it.orderedQty)} {it.uom}</td>
+                    <td className={tdR}>{qtyFmt(it.receivedQty)}</td>
+                    <td className={tdR}>{qtyFmt(it.billedQty)}</td>
+                    <td className={`${tdR} ${it.pendingQty > 0 ? 'font-bold text-[#b26a00]' : ''}`}>
+                      {it.pendingQty > 0 ? qtyFmt(it.pendingQty) : '—'}
+                    </td>
+                    <td className={tdR}>{inr(it.unitPrice)}</td>
+                    <td className={`${tdR} font-semibold`}>{inr(it.totalPrice)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={3} className={tf}>Total ({selectedPo.itemCount} lines)</td>
+                  <td className={tfR}>{qtyFmt(selectedPo.orderedQty)}</td>
+                  <td className={tfR}>{qtyFmt(selectedPo.receivedQty)}</td>
+                  <td className={tfR}>{qtyFmt(selectedPo.billedQty)}</td>
+                  <td className={tfR}>{qtyFmt(selectedPo.pendingQty)}</td>
+                  <td className={tfR} />
+                  <td className={tfR}>₹{inr(selectedPo.totalAmount)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            {(selectedPo.chargesTotal > 0 || selectedPo.notes) && (
+              <div className="text-[8.5px] text-slate-600">
+                {selectedPo.chargesTotal > 0 && (
+                  <span>
+                    <strong>Charges:</strong> {selectedPo.charges.map(c => `${c.label}: ₹${inr(c.amount)}`).join(', ')} ·{' '}
+                  </span>
+                )}
+                {selectedPo.notes && <span><strong>Notes:</strong> {selectedPo.notes}</span>}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="border border-slate-300 p-6 text-center text-[9.5px] text-slate-500">
+            No purchase orders found for the selected criteria.
+          </div>
+        )
+      )}
+
       {/* 6. Goods Receipt Zoom-In */}
       {reportType === 'grn-zoom' && (
         selectedGrn ? (
@@ -989,6 +1128,147 @@ export default function OfficialPurchaseReportPrint({
             </tfoot>
           )}
         </table>
+      )}
+
+      {/* 10. Purchase Tax Summary & Detail */}
+      {reportType === 'purchase-tax' && (
+        <div className="space-y-3">
+          <div>
+            <div className="text-[9.5px] font-bold uppercase tracking-wide text-[#16243f] mb-1">
+              A. Tax Summary (Grouped by Category &amp; Rate)
+            </div>
+            <table className="print-table w-full table-fixed border-collapse">
+              <colgroup>
+                <col style={{ width: '5%' }} />
+                <col style={{ width: '25%' }} />
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '12%' }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th className={th}>#</th>
+                  <th className={th}>Tax Category / Supply Type</th>
+                  <th className={thR}>Docs</th>
+                  <th className={thR}>Taxable Value</th>
+                  <th className={thR}>CGST</th>
+                  <th className={thR}>SGST</th>
+                  <th className={thR}>IGST</th>
+                  <th className={thR}>Exp GST</th>
+                  <th className={thR}>Total ITC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(rows as PurchaseTaxSummaryRow[]).map((r, i) => (
+                  <tr key={r.key}>
+                    <td className={td}>{i + 1}</td>
+                    <td className={td}>
+                      <div className="font-semibold">{r.categoryLabel}</div>
+                      <div className="text-[8px] text-slate-500">
+                        {r.lineCount} lines · {r.supplierCount} vendors · Share {r.shareOfTaxPct.toFixed(1)}%
+                      </div>
+                    </td>
+                    <td className={tdR}>{r.docCount}</td>
+                    <td className={tdR}>{inr(r.taxableValue)}</td>
+                    <td className={tdR}>{inr(r.cgstAmount)}</td>
+                    <td className={tdR}>{inr(r.sgstAmount)}</td>
+                    <td className={tdR}>{inr(r.igstAmount)}</td>
+                    <td className={tdR}>{inr(r.expenseGstAmount)}</td>
+                    <td className={`${tdR} font-bold`}>{inr(r.totalTax)}</td>
+                  </tr>
+                ))}
+                {!rows.length && (
+                  <tr>
+                    <td colSpan={9} className={`${td} text-center py-5 text-slate-500`}>
+                      No purchase tax records found for the selected criteria.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+              {rows.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={2} className={tf}>Total ({summary.slabCount} categories · {summary.docCount} docs)</td>
+                    <td className={tfR}>{summary.docCount}</td>
+                    <td className={tfR}>₹{inr(summary.taxableValue)}</td>
+                    <td className={tfR}>₹{inr(summary.cgstAmount)}</td>
+                    <td className={tfR}>₹{inr(summary.sgstAmount)}</td>
+                    <td className={tfR}>₹{inr(summary.igstAmount)}</td>
+                    <td className={tfR}>₹{inr(summary.expenseGstAmount)}</td>
+                    <td className={tfR}>₹{inr(summary.totalTax)}</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+            {summary.debitNoteTaxReversal > 0 && (
+              <div className="mt-1 text-[9px] text-slate-700">
+                Posted Debit Note ITC Reversal: ₹{inr(summary.debitNoteTaxReversal)} (on Taxable ₹{inr(summary.debitNoteTaxable)}) ·{' '}
+                <strong>Net ITC Available: ₹{inr(summary.netItcAvailable)}</strong>
+              </div>
+            )}
+          </div>
+
+          {detailRows && detailRows.length > 0 && (
+            <div>
+              <div className="text-[9.5px] font-bold uppercase tracking-wide text-[#16243f] mb-1">
+                B. Purchase Tax Detail Register ({detailRows.length} entries)
+              </div>
+              <table className="print-table w-full table-fixed border-collapse">
+                <colgroup>
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '17%' }} />
+                  <col style={{ width: '17%' }} />
+                  <col style={{ width: '13%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '12%' }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th className={th}>Date</th>
+                    <th className={th}>Doc / Ref</th>
+                    <th className={th}>Supplier / Vendor</th>
+                    <th className={th}>Item / Expense Head</th>
+                    <th className={th}>Tax Category</th>
+                    <th className={thR}>Taxable</th>
+                    <th className={thR}>Input GST</th>
+                    <th className={thR}>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailRows.map(d => (
+                    <tr key={d.rowId}>
+                      <td className={`${td} whitespace-nowrap`}>{fmtDate(d.date)}</td>
+                      <td className={td}>
+                        <div className="font-semibold">{d.docNumber}</div>
+                        <div className="text-[7.5px] text-slate-500">
+                          {[d.vendorBillNumber, d.sourceLabel].filter(Boolean).join(' · ')}
+                        </div>
+                      </td>
+                      <td className={td}>
+                        <div className="font-medium">{d.supplierName}</div>
+                        {d.supplierGstin && <div className="text-[7.5px] text-slate-500">{d.supplierGstin}</div>}
+                      </td>
+                      <td className={td}>
+                        <div>{d.itemOrHead}</div>
+                        {d.hsnOrSac && <div className="text-[7.5px] text-slate-500">HSN/SAC {d.hsnOrSac}</div>}
+                      </td>
+                      <td className={td}>{d.taxCategory}</td>
+                      <td className={tdR}>{inr(d.taxableValue)}</td>
+                      <td className={tdR}>{inr(d.totalTax)}</td>
+                      <td className={`${tdR} font-semibold`}>{inr(d.totalAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Official Signatory Footer */}

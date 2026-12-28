@@ -447,4 +447,143 @@ describe('Sales Reports API (/api/reports/sales)', () => {
     expect(filtered.json.rows[0].quantity).toBe(2);
     expect(filtered.json.rows[0].totalAmount).toBe(1298);
   });
+
+  it('generates Sales Order Zoom-In with customer, line fulfillment, linked DCs, and tax invoices', async () => {
+    const so = await SalesOrder.create({
+      soNumber: 'SO-2026-001',
+      customer: custA._id,
+      customerName: custA.name,
+      poNumber: 'CUST-PO-900',
+      quotationRef: 'QTN-2026-011',
+      status: 'IN_FULFILLMENT',
+      taxInvoiceStatus: 'PARTIAL',
+      deliveryDate: new Date('2026-05-20T00:00:00.000Z'),
+      items: [
+        {
+          product: prod1._id,
+          quantity: 12,
+          unitPrice: 500,
+          totalPrice: 6000,
+          dispatchedQty: 10,
+          invoicedQty: 10,
+        },
+        {
+          product: prod2._id,
+          quantity: 5,
+          unitPrice: 1200,
+          totalPrice: 6000,
+          dispatchedQty: 2,
+          invoicedQty: 2,
+        },
+      ],
+      totalAmount: 12000,
+      createdAt: new Date('2026-05-08T09:00:00.000Z'),
+    });
+
+    await SalesOrder.create({
+      soNumber: 'SO-2026-DRAFT',
+      customer: custB._id,
+      customerName: custB.name,
+      status: 'DRAFT',
+      items: [{ product: prod1._id, quantity: 10, unitPrice: 550, totalPrice: 5500 }],
+      totalAmount: 5500,
+      createdAt: new Date('2026-05-09T09:00:00.000Z'),
+    });
+
+    const { status, json } = await callSalesReport({
+      type: 'so-zoom',
+      from: '2026-01-01',
+      to: '2027-12-31',
+      soId: String(so._id),
+    });
+    expect(status).toBe(200);
+    expect(json.summary.soCount).toBe(1);
+    expect(json.selectedSo.soNumber).toBe('SO-2026-001');
+    expect(json.selectedSo.customerName).toBe('Apex Precision Works');
+    expect(json.selectedSo.customerPoNumber).toBe('CUST-PO-900');
+    expect(json.selectedSo.dcNumbers).toContain('DC-2026-001');
+    expect(json.selectedSo.invoiceNumbers).toContain('INV-2026-001');
+    expect(json.selectedSo.orderedQty).toBe(17);
+    expect(json.selectedSo.dispatchedQty).toBe(12);
+    expect(json.selectedSo.pendingDispatchQty).toBe(5);
+    expect(json.selectedSo.items).toHaveLength(2);
+  });
+
+  it('generates Sales Tax Summary grouped by applicable tax category and GST rate with CN reconciliation', async () => {
+    await Invoice.create({
+      invoiceNumber: 'INV-2026-005',
+      type: 'SALES',
+      customer: custA._id,
+      date: new Date('2026-05-14T10:00:00.000Z'),
+      dueDate: new Date('2026-06-13T10:00:00.000Z'),
+      items: [
+        {
+          product: prod1._id,
+          description: prod1.name,
+          hsnCode: prod1.hsnCode,
+          quantity: 2,
+          unitPrice: 500,
+          taxableValue: 1000,
+          cgstRate: 2.5,
+          cgstAmount: 25,
+          sgstRate: 2.5,
+          sgstAmount: 25,
+          totalAmount: 1050,
+        },
+      ],
+      subTotal: 1000,
+      totalCGST: 25,
+      totalSGST: 25,
+      totalIGST: 0,
+      totalAmount: 1050,
+      status: 'PAID',
+    });
+
+    await Voucher.create({
+      number: 'CN-2026-010',
+      type: 'CREDIT_NOTE',
+      date: new Date('2026-05-16T10:00:00.000Z'),
+      partyType: 'CUSTOMER',
+      partyId: custA._id,
+      partyName: custA.name,
+      refDoc: { kind: 'INVOICE', number: 'INV-2026-001' },
+      noteDetails: { reason: 'SALES_RETURN' },
+      taxableAmount: 500,
+      gstPercent: 18,
+      gstAmount: 90,
+      amount: 590,
+      status: 'POSTED',
+    });
+
+    const { status, json } = await callSalesReport({
+      type: 'sales-tax',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(status).toBe(200);
+    expect(json.summary.slabCount).toBe(3); // 18% Intra, 18% Inter, 5% Intra
+    expect(json.summary.invoiceCount).toBe(4);
+    expect(json.summary.taxableValue).toBe(16600);
+    expect(json.summary.cgstAmount).toBe(1231); // 666 + 540 + 25
+    expect(json.summary.sgstAmount).toBe(1231);
+    expect(json.summary.igstAmount).toBe(396);
+    expect(json.summary.totalTax).toBe(2858);
+    expect(json.summary.creditNoteTax).toBe(90);
+    expect(json.summary.netOutputTax).toBe(2768);
+    expect(json.rows[0].gstRate).toBe(18);
+    expect(json.rows[0].supplyType).toBe('INTRA_STATE');
+    expect(json.rows[0].lines).toHaveLength(3);
+    expect(json.detailRows).toHaveLength(5);
+
+    const rate18 = await callSalesReport({
+      type: 'sales-tax',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      taxRate: '18',
+    });
+    expect(rate18.status).toBe(200);
+    expect(rate18.json.rows).toHaveLength(2); // 18% Intra + 18% Inter
+    expect(rate18.json.detailRows).toHaveLength(4);
+    expect(rate18.json.summary.totalTax).toBe(2808);
+  });
 });

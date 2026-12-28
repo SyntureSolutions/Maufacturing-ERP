@@ -632,5 +632,105 @@ describe('Purchase Reports API (/api/reports/purchase)', () => {
     expect(excessOnly.json.rows).toHaveLength(1);
     expect(excessOnly.json.rows[0].sku).toBe('RM-BFB-01');
     expect(excessOnly.json.rows[0].excessQty).toBe(5);
+
+    // 5. Purchase Order Zoom-In
+    const poZoom = await callPurchaseReport({
+      type: 'po-zoom',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      poId: String(po1._id),
+    });
+    expect(poZoom.status).toBe(200);
+    expect(poZoom.json.summary.poCount).toBe(2);
+    expect(poZoom.json.selectedPo.poNumber).toBe('PO-2026-001');
+    expect(poZoom.json.selectedPo.supplierCode).toBe('SUP-A');
+    expect(poZoom.json.selectedPo.grnNumbers).toContain('GRN-2026-001');
+    expect(poZoom.json.selectedPo.billNumbers).toContain('BILL-2026-001');
+    expect(poZoom.json.selectedPo.orderedQty).toBe(150);
+    expect(poZoom.json.selectedPo.receivedQty).toBe(115);
+    expect(poZoom.json.selectedPo.pendingQty).toBe(40);
+    expect(poZoom.json.selectedPo.items).toHaveLength(2);
+  });
+
+  it('generates Purchase Tax Summary grouped by rate/category and detailed ITC register', async () => {
+    await Invoice.create({
+      invoiceNumber: 'BILL-2026-005',
+      vendorBillNumber: 'KS/5PCT/01',
+      type: 'PURCHASE',
+      supplier: supA._id,
+      date: new Date('2026-05-16T10:00:00.000Z'),
+      dueDate: new Date('2026-06-15T10:00:00.000Z'),
+      items: [
+        {
+          product: mat2._id,
+          description: mat2.name,
+          hsnCode: mat2.hsnCode,
+          quantity: 10,
+          unitPrice: 200,
+          taxableValue: 2000,
+          cgstRate: 2.5,
+          cgstAmount: 50,
+          sgstRate: 2.5,
+          sgstAmount: 50,
+          totalAmount: 2100,
+        },
+      ],
+      subTotal: 2000,
+      totalCGST: 50,
+      totalSGST: 50,
+      totalIGST: 0,
+      totalAmount: 2100,
+      status: 'PAID',
+    });
+
+    await Voucher.create({
+      number: 'EXP-2026-TAX1',
+      type: 'EXPENSE',
+      date: new Date('2026-05-20T10:00:00.000Z'),
+      partyType: 'SUPPLIER',
+      partyId: supB._id,
+      partyName: supB.name,
+      taxableAmount: 4000,
+      gstPercent: 18,
+      gstAmount: 720,
+      amount: 4720,
+      lines: [
+        { accountCode: '5040', accountName: 'Factory Utility & Operating Expenses', debit: 4000, credit: 0 },
+        { accountCode: '1060', accountName: 'Input GST Receivable', debit: 720, credit: 0 },
+        { accountCode: '1010', accountName: 'Factory HDFC Bank Account', debit: 0, credit: 4720 },
+      ],
+      status: 'POSTED',
+    });
+
+    const { status, json } = await callPurchaseReport({
+      type: 'purchase-tax',
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+    expect(status).toBe(200);
+    // 4 categories: 18% Intra Bill, 18% Inter Bill, 18% Expense Voucher, 5% Intra Bill
+    expect(json.summary.slabCount).toBe(4);
+    expect(json.summary.docCount).toBe(4);
+    expect(json.summary.lineCount).toBe(5);
+    expect(json.summary.taxableValue).toBe(57500);
+    expect(json.summary.cgstAmount).toBe(3425); // 3375 + 50
+    expect(json.summary.sgstAmount).toBe(3425);
+    expect(json.summary.igstAmount).toBe(2520);
+    expect(json.summary.expenseGstAmount).toBe(720);
+    expect(json.summary.totalTax).toBe(10090);
+    expect(json.summary.debitNoteTaxReversal).toBe(684);
+    expect(json.summary.netItcAvailable).toBe(9406);
+    expect(json.detailRows).toHaveLength(5);
+
+    const rate5 = await callPurchaseReport({
+      type: 'purchase-tax',
+      from: '2026-05-01',
+      to: '2026-05-31',
+      taxRate: '5',
+    });
+    expect(rate5.status).toBe(200);
+    expect(rate5.json.rows).toHaveLength(1);
+    expect(rate5.json.detailRows).toHaveLength(1);
+    expect(rate5.json.summary.totalTax).toBe(100);
   });
 });

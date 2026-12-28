@@ -28,9 +28,12 @@ import {
   type ItemWisePurchaseRow,
   type PartyWiseGRNRow,
   type POVsGRNRow,
+  type POZoomRow,
   type PurchaseRegisterRow,
   type PurchaseReportType,
   type PurchaseReturnRow,
+  type PurchaseTaxDetailRow,
+  type PurchaseTaxSummaryRow,
 } from '@/lib/purchaseReports';
 
 interface FilterOption {
@@ -47,6 +50,8 @@ interface ReportResponse {
   from: string;
   to: string;
   rows: unknown[];
+  detailRows?: PurchaseTaxDetailRow[];
+  selectedPo?: POZoomRow | null;
   selectedGrn?: GRNZoomRow | null;
   summary: Record<string, number>;
   filterOptions?: {
@@ -100,7 +105,8 @@ function statusPillClass(status: string): string {
     status === 'POSTED' ||
     status === 'PUT_AWAY' ||
     status === 'ACCEPTED' ||
-    status === 'FULFILLED'
+    status === 'FULFILLED' ||
+    status === 'RECEIVED'
   ) {
     return 'px-pill px-pill--ok';
   }
@@ -108,7 +114,9 @@ function statusPillClass(status: string): string {
     status === 'ISSUED' ||
     status === 'PARTIAL' ||
     status === 'RAISED' ||
-    status === 'QC_DONE'
+    status === 'QC_DONE' ||
+    status === 'ORDERED' ||
+    status === 'PARTIALLY_RECEIVED'
   ) {
     return 'px-pill px-pill--info';
   }
@@ -145,6 +153,7 @@ function PurchaseReportsContent() {
   const searchParams = useSearchParams();
   const rep = resolveTab(searchParams.get('tab'));
   const urlGrnId = searchParams.get('grnId') || '';
+  const urlPoId = searchParams.get('poId') || '';
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [from, setFrom] = useState<string>(() => currentFyStart());
@@ -155,6 +164,10 @@ function PurchaseReportsContent() {
   const [reason, setReason] = useState('ALL');
   const [source, setSource] = useState('ALL');
   const [variance, setVariance] = useState('ALL');
+  const [supplyType, setSupplyType] = useState('ALL');
+  const [taxRate, setTaxRate] = useState('ALL');
+  const [taxView, setTaxView] = useState<'BOTH' | 'SUMMARY' | 'DETAIL'>('BOTH');
+  const [selectedTaxSlabKey, setSelectedTaxSlabKey] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -167,6 +180,7 @@ function PurchaseReportsContent() {
   const [previewStamp, setPreviewStamp] = useState('');
 
   const selectedGrnId = urlGrnId;
+  const selectedPoId = urlPoId;
   const status = statusByTab[rep] || 'ACTIVE';
   const setStatus = (next: string) => setStatusByTab(prev => ({ ...prev, [rep]: next }));
 
@@ -179,6 +193,10 @@ function PurchaseReportsContent() {
 
   const openGrnZoom = (grnId: string) => {
     selectTab('grn-zoom', grnId ? `&grnId=${encodeURIComponent(grnId)}` : '');
+  };
+
+  const openPoZoom = (poId: string) => {
+    selectTab('po-zoom', poId ? `&poId=${encodeURIComponent(poId)}` : '');
   };
 
   const load = useCallback(() => {
@@ -199,7 +217,10 @@ function PurchaseReportsContent() {
       sp.set('productId', productId);
     }
     if (rep === 'purchase-return' && reason !== 'ALL') sp.set('reason', reason);
-    if (rep === 'expense-purchase' && source !== 'ALL') sp.set('source', source);
+    if ((rep === 'expense-purchase' || rep === 'purchase-tax') && source !== 'ALL') sp.set('source', source);
+    if (rep === 'purchase-tax' && supplyType !== 'ALL') sp.set('supplyType', supplyType);
+    if (rep === 'purchase-tax' && taxRate !== 'ALL') sp.set('taxRate', taxRate);
+    if (rep === 'po-zoom' && selectedPoId) sp.set('poId', selectedPoId);
     if (rep === 'grn-zoom' && selectedGrnId) sp.set('grnId', selectedGrnId);
     if (rep === 'po-vs-grn' && variance !== 'ALL') sp.set('varianceStatus', variance);
     if (q.trim()) sp.set('q', q.trim());
@@ -227,7 +248,7 @@ function PurchaseReportsContent() {
     return () => {
       cancelled = true;
     };
-  }, [rep, from, to, supplierId, productId, status, reason, source, variance, selectedGrnId, q, reloadTick]);
+  }, [rep, from, to, supplierId, productId, status, reason, source, variance, supplyType, taxRate, selectedPoId, selectedGrnId, q, reloadTick]);
 
   const activeMeta = PURCHASE_REPORT_TYPES.find(t => t.id === rep) || PURCHASE_REPORT_TYPES[0];
   const suppliers = data?.filterOptions?.suppliers || [];
@@ -315,6 +336,21 @@ function PurchaseReportsContent() {
         ['Date', 'Source', 'Doc No', 'Vendor Ref', 'Party / Vendor', 'GSTIN', 'Expense Head / Category', 'Particulars', 'HSN / SAC', 'Cost Centre', 'Payment Mode', 'Taxable Value', 'GST %', 'GST Amount', 'TDS', 'Total Amount', 'Net Payable', 'Status'],
         rows.map(r => [r.date, r.sourceLabel, r.docNumber, r.vendorBillNumber, r.partyName, r.partyGstin, r.expenseHead, r.description, r.hsnOrSac, r.costCenter, r.paymentMode, r.taxableValue, r.gstPercent, r.gstAmount, r.tdsAmount, r.totalAmount, r.netPayable, r.status])
       );
+    } else if (rep === 'purchase-tax') {
+      const detail = data.detailRows || [];
+      downloadCsv(
+        `purchase-tax-detail-${stamp}`,
+        ['Date', 'Source', 'Doc No', 'Vendor Bill No', 'Supplier / Vendor', 'GSTIN', 'Item / Expense Head', 'HSN / SAC', 'Tax Category', 'GST Rate %', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Expense GST', 'Total Input Tax', 'Total Value', 'Status'],
+        detail.map(d => [d.date, d.sourceLabel, d.docNumber, d.vendorBillNumber, d.supplierName, d.supplierGstin, d.itemOrHead, d.hsnOrSac, d.taxCategory, d.gstRate, d.taxableValue, d.cgstAmount, d.sgstAmount, d.igstAmount, d.expenseGstAmount, d.totalTax, d.totalAmount, d.status])
+      );
+    } else if (rep === 'po-zoom') {
+      const po = data.selectedPo;
+      if (!po) return;
+      downloadCsv(
+        `po-zoom-${po.poNumber}-${stamp}`,
+        ['PO No', 'Order Date', 'Expected Date', 'Status', 'Supplier', 'GSTIN', 'Linked GRNs', 'Linked Bills', 'Line No', 'SKU', 'Item', 'HSN', 'UOM', 'Due Date', 'Ordered Qty', 'Received Qty', 'Billed Qty', 'Pending Qty', 'Fulfillment %', 'Rate', 'Line Total'],
+        po.items.map(it => [po.poNumber, po.orderDate, po.expectedDeliveryDate, po.status, po.supplierName, po.supplierGstin, po.grnNumbers, po.billNumbers, it.lineNo, it.sku, it.itemName, it.hsnCode, it.uom, it.deliveryDate, it.orderedQty, it.receivedQty, it.billedQty, it.pendingQty, it.fulfillmentPct, it.unitPrice, it.totalPrice])
+      );
     } else if (rep === 'grn-zoom') {
       const grn = data.selectedGrn;
       if (!grn) return;
@@ -373,11 +409,11 @@ function PurchaseReportsContent() {
     ACTIVE:
       rep === 'purchase-return'
         ? 'Active'
-        : rep === 'expense-purchase'
+        : rep === 'expense-purchase' || rep === 'purchase-tax'
           ? 'Posted Vouchers & Booked Bills'
           : rep === 'grn-zoom' || rep === 'grn-item-wise' || rep === 'grn-party-wise'
             ? 'All GRNs'
-            : rep === 'po-vs-grn'
+            : rep === 'po-vs-grn' || rep === 'po-zoom'
               ? 'Active POs (Excl. Draft/Cancelled)'
               : 'Booked (Excl. Draft/Cancelled)',
     QUARANTINE: 'Quarantine',
@@ -443,6 +479,8 @@ function PurchaseReportsContent() {
           generatedBy={data.generatedBy}
           generatedAt={previewStamp || undefined}
           rows={sortedRows}
+          detailRows={data.detailRows}
+          selectedPo={data.selectedPo}
           selectedGrn={data.selectedGrn}
           summary={summary}
         />
@@ -500,6 +538,8 @@ function PurchaseReportsContent() {
                   generatedBy={data.generatedBy}
                   generatedAt={previewStamp}
                   rows={sortedRows}
+                  detailRows={data.detailRows}
+                  selectedPo={data.selectedPo}
                   selectedGrn={data.selectedGrn}
                   summary={summary}
                 />
@@ -638,7 +678,7 @@ function PurchaseReportsContent() {
               </select>
             )}
 
-            {rep === 'expense-purchase' && (
+            {(rep === 'expense-purchase' || rep === 'purchase-tax') && (
               <select
                 className="px-input"
                 style={{ width: 'auto', minWidth: 175 }}
@@ -646,10 +686,45 @@ function PurchaseReportsContent() {
                 value={source}
                 onChange={e => setSource(e.target.value)}
               >
-                <option value="ALL">All Non-Stock Sources</option>
+                <option value="ALL">
+                  {rep === 'purchase-tax' ? 'All Purchase Sources' : 'All Non-Stock Sources'}
+                </option>
+                {rep === 'purchase-tax' && <option value="PURCHASE_BILL">Vendor Bills Only</option>}
                 <option value="EXPENSE_VOUCHER">Expense Vouchers</option>
-                <option value="NON_STOCK_BILL">Service / Non-Stock Bills</option>
+                {rep === 'expense-purchase' && <option value="NON_STOCK_BILL">Service / Non-Stock Bills</option>}
               </select>
+            )}
+
+            {rep === 'purchase-tax' && (
+              <>
+                <select
+                  className="px-input"
+                  style={{ width: 'auto', minWidth: 175 }}
+                  aria-label="Filter by supply type"
+                  value={supplyType}
+                  onChange={e => setSupplyType(e.target.value)}
+                >
+                  <option value="ALL">All Supply Categories</option>
+                  <option value="INTRA_STATE">Intra-State (CGST + SGST)</option>
+                  <option value="INTER_STATE">Inter-State (IGST)</option>
+                  <option value="EXPENSE_ITC">Expense Voucher Input GST</option>
+                  <option value="ZERO_EXEMPT">0% / Exempt / Unregistered</option>
+                </select>
+                <select
+                  className="px-input"
+                  style={{ width: 'auto', minWidth: 125 }}
+                  aria-label="Filter by GST rate"
+                  value={taxRate}
+                  onChange={e => setTaxRate(e.target.value)}
+                >
+                  <option value="ALL">All GST Rates</option>
+                  <option value="28">28% GST</option>
+                  <option value="18">18% GST</option>
+                  <option value="12">12% GST</option>
+                  <option value="5">5% GST</option>
+                  <option value="0">0% Exempt</option>
+                </select>
+              </>
             )}
 
             {rep === 'purchase-return' && (
@@ -686,7 +761,7 @@ function PurchaseReportsContent() {
                   <option value="VOIDED">Voided</option>
                   <option value="ALL">All Statuses</option>
                 </>
-              ) : rep === 'expense-purchase' ? (
+              ) : rep === 'expense-purchase' || rep === 'purchase-tax' ? (
                 <>
                   <option value="ACTIVE">Active (Posted &amp; Booked)</option>
                   <option value="POSTED">Posted Vouchers</option>
@@ -705,7 +780,7 @@ function PurchaseReportsContent() {
                   <option value="QC_DONE">QC Done</option>
                   <option value="PUT_AWAY">Put Away</option>
                 </>
-              ) : rep === 'po-vs-grn' ? (
+              ) : rep === 'po-vs-grn' || rep === 'po-zoom' ? (
                 <>
                   <option value="ACTIVE">Active POs (Excl. Draft/Cancelled)</option>
                   <option value="ORDERED">Ordered</option>
@@ -741,7 +816,7 @@ function PurchaseReportsContent() {
               />
             </div>
 
-            {(supplierId || productId || q || status !== 'ACTIVE' || (rep === 'purchase-return' && reason !== 'ALL') || (rep === 'expense-purchase' && source !== 'ALL') || (rep === 'po-vs-grn' && variance !== 'ALL') || (rep === 'grn-zoom' && selectedGrnId)) && (
+            {(supplierId || productId || q || status !== 'ACTIVE' || (rep === 'purchase-return' && reason !== 'ALL') || ((rep === 'expense-purchase' || rep === 'purchase-tax') && source !== 'ALL') || (rep === 'purchase-tax' && (supplyType !== 'ALL' || taxRate !== 'ALL' || selectedTaxSlabKey)) || (rep === 'po-vs-grn' && variance !== 'ALL') || (rep === 'grn-zoom' && selectedGrnId) || (rep === 'po-zoom' && selectedPoId)) && (
               <button
                 type="button"
                 className="px-btn"
@@ -752,8 +827,11 @@ function PurchaseReportsContent() {
                   setReason('ALL');
                   setSource('ALL');
                   setVariance('ALL');
+                  setSupplyType('ALL');
+                  setTaxRate('ALL');
+                  setSelectedTaxSlabKey(null);
                   setQ('');
-                  if (selectedGrnId) selectTab(rep);
+                  if (selectedGrnId || selectedPoId) selectTab(rep);
                 }}
               >
                 Reset
@@ -808,6 +886,54 @@ function PurchaseReportsContent() {
               <div className="px-tile">
                 <div className="px-tile__label">Total Expenses</div>
                 <div className="px-tile__value">₹{inr(summary.totalAmount)}</div>
+              </div>
+            </div>
+          ) : rep === 'purchase-tax' ? (
+            <div className="px-tiles">
+              <div className="px-tile">
+                <div className="px-tile__label">Tax Categories</div>
+                <div className="px-tile__value">{summary.slabCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Docs / Lines</div>
+                <div className="px-tile__value">{summary.docCount ?? 0} / {summary.lineCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Taxable Value</div>
+                <div className="px-tile__value">₹{inr(summary.taxableValue)}</div>
+              </div>
+              <div className="px-tile px-tile--info">
+                <div className="px-tile__label">Total Input GST</div>
+                <div className="px-tile__value">₹{inr(summary.totalTax)}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Net ITC Available</div>
+                <div className="px-tile__value">₹{inr(summary.netItcAvailable ?? summary.totalTax)}</div>
+              </div>
+            </div>
+          ) : rep === 'po-zoom' ? (
+            <div className="px-tiles">
+              <div className="px-tile">
+                <div className="px-tile__label">Matching POs</div>
+                <div className="px-tile__value">{summary.poCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Order Lines</div>
+                <div className="px-tile__value">{data?.selectedPo?.itemCount ?? 0}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">Ordered / Recv</div>
+                <div className="px-tile__value">
+                  {qtyFmt(data?.selectedPo?.orderedQty)} / {qtyFmt(data?.selectedPo?.receivedQty)}
+                </div>
+              </div>
+              <div className="px-tile px-tile--warn">
+                <div className="px-tile__label">Pending Qty</div>
+                <div className="px-tile__value">{qtyFmt(data?.selectedPo?.pendingQty)}</div>
+              </div>
+              <div className="px-tile">
+                <div className="px-tile__label">PO Total Value</div>
+                <div className="px-tile__value">₹{inr(data?.selectedPo?.totalAmount)}</div>
               </div>
             </div>
           ) : rep === 'grn-zoom' ? (
@@ -1330,6 +1456,176 @@ function PurchaseReportsContent() {
               </>
             )}
 
+            {/* 5b. PURCHASE ORDER ZOOM-IN */}
+            {rep === 'po-zoom' && (() => {
+              const poList = sortedRows as unknown as POZoomRow[];
+              const po = data.selectedPo;
+              return (
+                <div className="space-y-4">
+                  {/* PO Selector Strip */}
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--px-line)] bg-[#f8fafc] p-3">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[var(--px-muted)]">
+                      Inspect Purchase Order:
+                    </label>
+                    <select
+                      className="px-input"
+                      style={{ width: 'auto', minWidth: 280, maxWidth: 460 }}
+                      aria-label="Select Purchase Order to zoom in"
+                      value={po?.poId || ''}
+                      onChange={e => openPoZoom(e.target.value)}
+                    >
+                      {poList.map(p => (
+                        <option key={p.poId} value={p.poId}>
+                          {p.poNumber} · {fmtDate(p.orderDate)} · {p.supplierName} (₹{inr(p.totalAmount)})
+                        </option>
+                      ))}
+                      {!poList.length && <option value="">No Purchase Orders available</option>}
+                    </select>
+                    <span className="text-xs text-[var(--px-muted)]">
+                      {poList.length} matching order{poList.length === 1 ? '' : 's'} in range
+                    </span>
+                  </div>
+
+                  {po ? (
+                    <>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="rounded-lg border border-[var(--px-line)] bg-white p-3.5 space-y-1.5 text-xs">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--px-muted)]">
+                            Supplier Information
+                          </div>
+                          <div className="text-sm font-bold text-[var(--px-navy)]">
+                            {po.supplierName} {po.supplierCode ? `(${po.supplierCode})` : ''}
+                          </div>
+                          {po.supplierGstin && <div><strong>GSTIN:</strong> {po.supplierGstin}</div>}
+                          {(po.supplierAddress || po.supplierCity) && (
+                            <div className="text-[var(--px-muted)]">
+                              {[po.supplierAddress, po.supplierCity].filter(Boolean).join(', ')}
+                            </div>
+                          )}
+                          {po.supplierPhone && <div className="text-[var(--px-muted)]">{po.supplierPhone}</div>}
+                          {po.notes && (
+                            <div className="pt-1 text-[var(--px-muted)]"><strong>Notes:</strong> {po.notes}</div>
+                          )}
+                        </div>
+
+                        <div className="rounded-lg border border-[var(--px-line)] bg-white p-3.5 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--px-muted)]">
+                              Order &amp; Fulfillment Summary
+                            </span>
+                            <span className={statusPillClass(po.status)}>{po.status}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                            <div><strong>PO No:</strong> {po.poNumber}</div>
+                            <div><strong>Order Date:</strong> {fmtDate(po.orderDate)}</div>
+                            <div><strong>Expected Delivery:</strong> {fmtDate(po.expectedDeliveryDate)}</div>
+                            <div><strong>Fulfillment:</strong> {po.fulfillmentPct.toFixed(1)}%</div>
+                            <div><strong>Source:</strong> {po.sourceType}</div>
+                            <div><strong>QC Required:</strong> {po.qualityCheckRequired ? 'Yes' : 'No'}</div>
+                            {po.approvedByName && (
+                              <div className="col-span-2">
+                                <strong>Approved By:</strong> {po.approvedByName} ({po.approvedByRole}) {po.approvedAt ? `· ${fmtDate(po.approvedAt)}` : ''}
+                              </div>
+                            )}
+                          </div>
+                          {po.grnRefs.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-1">
+                              <strong className="mr-1">GRNs:</strong>
+                              {po.grnRefs.map(g => (
+                                <button
+                                  key={g.grnId}
+                                  type="button"
+                                  className="px-tag hover:underline cursor-pointer"
+                                  onClick={() => openGrnZoom(g.grnId)}
+                                >
+                                  {g.grnNumber} ({g.status})
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {po.billRefs.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              <strong className="mr-1">Bills:</strong>
+                              {po.billRefs.map(b => (
+                                <span key={b.billId} className="px-pill px-pill--info">
+                                  {b.billNumber} · ₹{inr(b.totalAmount)} ({b.status})
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="px-table-wrap" style={{ maxHeight: '54vh' }}>
+                        <table className="px-table">
+                          <thead>
+                            <tr>
+                              <th>Line</th>
+                              <th>Material / SKU</th>
+                              <th>HSN</th>
+                              <th>Due Date</th>
+                              <th className="num">Ordered</th>
+                              <th className="num">Received</th>
+                              <th className="num">Billed</th>
+                              <th className="num">Pending</th>
+                              <th className="num">Fill %</th>
+                              <th className="num">Rate</th>
+                              <th className="num">Line Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {po.items.map(it => (
+                              <tr key={it.lineNo}>
+                                <td>{it.lineNo}</td>
+                                <td>
+                                  <div className="px-item">
+                                    <span className="font-semibold text-[var(--px-navy)]">{it.itemName}</span>
+                                    {it.sku && <small>{it.sku}</small>}
+                                  </div>
+                                </td>
+                                <td>{it.hsnCode || '—'}</td>
+                                <td>{fmtDate(it.deliveryDate)}</td>
+                                <td className="num font-semibold">{qtyFmt(it.orderedQty)} {it.uom}</td>
+                                <td className="num">{qtyFmt(it.receivedQty)}</td>
+                                <td className="num">{qtyFmt(it.billedQty)}</td>
+                                <td className={`num ${it.pendingQty > 0 ? 'font-semibold text-[var(--px-warn)]' : ''}`}>
+                                  {it.pendingQty > 0 ? qtyFmt(it.pendingQty) : '—'}
+                                </td>
+                                <td className="num">{it.fulfillmentPct.toFixed(1)}%</td>
+                                <td className="num">
+                                  ₹{inr(it.unitPrice)}
+                                  {it.discountPercent > 0 && (
+                                    <div className="text-[10.5px] text-[var(--px-muted)]">-{it.discountPercent}%</div>
+                                  )}
+                                </td>
+                                <td className="num font-semibold">₹{inr(it.totalPrice)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          {po.items.length > 0 && (
+                            <tfoot>
+                              <tr className="px-list__total">
+                                <td colSpan={4}>Total ({po.itemCount} lines)</td>
+                                <td className="num">{qtyFmt(po.orderedQty)}</td>
+                                <td className="num">{qtyFmt(po.receivedQty)}</td>
+                                <td className="num">{qtyFmt(po.billedQty)}</td>
+                                <td className="num">{qtyFmt(po.pendingQty)}</td>
+                                <td />
+                                <td />
+                                <td className="num">₹{inr(po.totalAmount)}</td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="px-empty">No Purchase Order found for the selected filters.</div>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* 6. GOODS RECEIPT ZOOM-IN */}
             {rep === 'grn-zoom' && (() => {
               const grnList = sortedRows as unknown as GRNZoomRow[];
@@ -1762,7 +2058,14 @@ function PurchaseReportsContent() {
                     {(sortedRows as unknown as POVsGRNRow[]).map(r => (
                       <tr key={r.rowId}>
                         <td>
-                          <div className="font-semibold text-[var(--px-navy)]">{r.poNumber}</div>
+                          <button
+                            type="button"
+                            className="font-semibold text-[#1a86e8] hover:underline text-left"
+                            onClick={() => openPoZoom(r.poId)}
+                            title={`Zoom into ${r.poNumber}`}
+                          >
+                            {r.poNumber}
+                          </button>
                           <div className="text-[11px] text-[var(--px-muted)]">
                             {fmtDate(r.orderDate)}
                             {r.expectedDeliveryDate ? ` · Due ${fmtDate(r.expectedDeliveryDate)}` : ''}
@@ -1835,6 +2138,202 @@ function PurchaseReportsContent() {
                 </table>
               </div>
             )}
+
+            {/* 10. PURCHASE TAX SUMMARY & DETAIL */}
+            {rep === 'purchase-tax' && (() => {
+              const summaryRows = sortedRows as unknown as PurchaseTaxSummaryRow[];
+              const allDetails = data.detailRows || [];
+              const visibleDetails = selectedTaxSlabKey
+                ? allDetails.filter(d => `${d.supplyType}|${d.gstRate}` === selectedTaxSlabKey)
+                : allDetails;
+
+              return (
+                <div className="space-y-4">
+                  {/* View Toggle + Summary CSV */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="px-seg" role="group" aria-label="Purchase tax view mode">
+                      <button type="button" className={taxView === 'BOTH' ? 'is-on' : ''} onClick={() => setTaxView('BOTH')}>
+                        Summary + Detail
+                      </button>
+                      <button type="button" className={taxView === 'SUMMARY' ? 'is-on' : ''} onClick={() => setTaxView('SUMMARY')}>
+                        Summary Only
+                      </button>
+                      <button type="button" className={taxView === 'DETAIL' ? 'is-on' : ''} onClick={() => setTaxView('DETAIL')}>
+                        Detail Only ({visibleDetails.length})
+                      </button>
+                    </div>
+                    {summaryRows.length > 0 && (
+                      <button
+                        type="button"
+                        className="px-btn"
+                        onClick={() => {
+                          downloadCsv(
+                            `purchase-tax-summary-${from}_to_${to}`,
+                            ['Tax Category', 'Supply Type', 'GST Rate %', 'Docs', 'Lines', 'Suppliers', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Expense GST', 'Total Input Tax', 'Total Value', 'Tax Share %'],
+                            summaryRows.map(r => [r.categoryLabel, r.supplyTypeLabel, r.gstRate, r.docCount, r.lineCount, r.supplierCount, r.taxableValue, r.cgstAmount, r.sgstAmount, r.igstAmount, r.expenseGstAmount, r.totalTax, r.totalAmount, r.shareOfTaxPct])
+                          );
+                        }}
+                      >
+                        <Download />
+                        <span>Export Summary CSV</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* A. TAX SUMMARY */}
+                  {(taxView === 'BOTH' || taxView === 'SUMMARY') && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="px-section-title" style={{ margin: 0 }}>
+                          A. Tax Summary (Grouped by Category &amp; Rate)
+                        </h2>
+                        {selectedTaxSlabKey && (
+                          <button type="button" className="px-btn" onClick={() => setSelectedTaxSlabKey(null)}>
+                            Show All Slabs in Detail
+                          </button>
+                        )}
+                      </div>
+                      <div className="px-table-wrap">
+                        <table className="px-table">
+                          <thead>
+                            <tr>
+                              <th className="px-list__th" onClick={() => toggleSort('gstRate')}>Tax Category {renderSortIcon('gstRate')}</th>
+                              <th className="px-list__th" onClick={() => toggleSort('supplyTypeLabel')}>Supply / Source Type {renderSortIcon('supplyTypeLabel')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('docCount')}>Docs {renderSortIcon('docCount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('lineCount')}>Lines {renderSortIcon('lineCount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('taxableValue')}>Taxable Value {renderSortIcon('taxableValue')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('cgstAmount')}>CGST {renderSortIcon('cgstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('sgstAmount')}>SGST {renderSortIcon('sgstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('igstAmount')}>IGST {renderSortIcon('igstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('expenseGstAmount')}>Exp GST {renderSortIcon('expenseGstAmount')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('totalTax')}>Total Input Tax {renderSortIcon('totalTax')}</th>
+                              <th className="px-list__th num" onClick={() => toggleSort('shareOfTaxPct')}>ITC Share % {renderSortIcon('shareOfTaxPct')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {summaryRows.map(r => {
+                              const isSelected = selectedTaxSlabKey === r.key;
+                              return (
+                                <tr
+                                  key={r.key}
+                                  className={`is-link ${isSelected ? 'is-selected' : ''}`}
+                                  onClick={() => setSelectedTaxSlabKey(prev => (prev === r.key ? null : r.key))}
+                                  title="Click to filter Detail table to this tax category"
+                                >
+                                  <td className="font-semibold text-[var(--px-navy)]">{r.categoryLabel}</td>
+                                  <td>{r.supplyTypeLabel}</td>
+                                  <td className="num">{r.docCount}</td>
+                                  <td className="num">{r.lineCount}</td>
+                                  <td className="num">₹{inr(r.taxableValue)}</td>
+                                  <td className="num">₹{inr(r.cgstAmount)}</td>
+                                  <td className="num">₹{inr(r.sgstAmount)}</td>
+                                  <td className="num">₹{inr(r.igstAmount)}</td>
+                                  <td className="num">₹{inr(r.expenseGstAmount)}</td>
+                                  <td className="num font-bold text-[var(--px-navy)]">₹{inr(r.totalTax)}</td>
+                                  <td className="num">{r.shareOfTaxPct.toFixed(1)}%</td>
+                                </tr>
+                              );
+                            })}
+                            {!summaryRows.length && (
+                              <tr>
+                                <td colSpan={11} className="px-empty">No purchase tax categories found for the selected filters.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                          {summaryRows.length > 0 && (
+                            <tfoot>
+                              <tr className="px-list__total">
+                                <td colSpan={2}>Total ({summary.slabCount} categories)</td>
+                                <td className="num">{summary.docCount}</td>
+                                <td className="num">{summary.lineCount}</td>
+                                <td className="num">₹{inr(summary.taxableValue)}</td>
+                                <td className="num">₹{inr(summary.cgstAmount)}</td>
+                                <td className="num">₹{inr(summary.sgstAmount)}</td>
+                                <td className="num">₹{inr(summary.igstAmount)}</td>
+                                <td className="num">₹{inr(summary.expenseGstAmount)}</td>
+                                <td className="num">₹{inr(summary.totalTax)}</td>
+                                <td className="num">100.0%</td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+
+                      {summary.debitNoteTaxReversal > 0 && (
+                        <div className="rounded-lg border border-[var(--px-line)] bg-[#f8fafc] px-3.5 py-2 text-xs text-[var(--px-ink)]">
+                          Posted Debit Note ITC Reversal: <strong>-₹{inr(summary.debitNoteTaxReversal)}</strong> (Taxable: ₹{inr(summary.debitNoteTaxable)}) ·{' '}
+                          Net Input Tax Credit Available: <strong className="text-[var(--px-navy)]">₹{inr(summary.netItcAvailable)}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* B. PURCHASE TAX DETAIL */}
+                  {(taxView === 'BOTH' || taxView === 'DETAIL') && (
+                    <div className="space-y-2">
+                      <h2 className="px-section-title" style={{ margin: 0 }}>
+                        B. Purchase Tax Detail Register ({visibleDetails.length} entries)
+                      </h2>
+                      <div className="px-table-wrap" style={{ maxHeight: '56vh' }}>
+                        <table className="px-table">
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Doc / Source</th>
+                              <th>Supplier / Vendor</th>
+                              <th>Item / Expense Head</th>
+                              <th>HSN / SAC</th>
+                              <th>Tax Category</th>
+                              <th className="num">Taxable</th>
+                              <th className="num">CGST</th>
+                              <th className="num">SGST</th>
+                              <th className="num">IGST / Exp GST</th>
+                              <th className="num">Total Tax</th>
+                              <th className="num">Total</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {visibleDetails.map(d => (
+                              <tr key={d.rowId}>
+                                <td>{fmtDate(d.date)}</td>
+                                <td className="font-semibold text-[var(--px-navy)]">
+                                  {d.docNumber}
+                                  <div className="text-[11px] font-normal text-[var(--px-muted)]">
+                                    {[d.sourceLabel, d.vendorBillNumber ? `Ref: ${d.vendorBillNumber}` : ''].filter(Boolean).join(' · ')}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div className="px-item">
+                                    <span>{d.supplierName}</span>
+                                    {d.supplierGstin && <small>{d.supplierGstin}</small>}
+                                  </div>
+                                </td>
+                                <td>{d.itemOrHead}</td>
+                                <td>{d.hsnOrSac || '—'}</td>
+                                <td>{d.taxCategory}</td>
+                                <td className="num">₹{inr(d.taxableValue)}</td>
+                                <td className="num">₹{inr(d.cgstAmount)}</td>
+                                <td className="num">₹{inr(d.sgstAmount)}</td>
+                                <td className="num">₹{inr(d.igstAmount || d.expenseGstAmount)}</td>
+                                <td className="num font-semibold text-[var(--px-navy)]">₹{inr(d.totalTax)}</td>
+                                <td className="num font-semibold">₹{inr(d.totalAmount)}</td>
+                                <td><span className={statusPillClass(d.status)}>{d.status}</span></td>
+                              </tr>
+                            ))}
+                            {!visibleDetails.length && (
+                              <tr>
+                                <td colSpan={13} className="px-empty">No purchase tax line entries found for the selected criteria.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* 5. PURCHASE RETURN REGISTER */}
             {rep === 'purchase-return' && (

@@ -20,8 +20,10 @@ import {
   buildItemWisePurchaseRegister,
   buildPartyWiseGRNRegister,
   buildPOVsGRNReport,
+  buildPOZoomReport,
   buildPurchaseRegister,
   buildPurchaseReturnRegister,
+  buildPurchaseTaxReport,
   PURCHASE_REPORT_TYPES,
   type PurchaseReportType,
   type RawExpenseVoucher,
@@ -66,7 +68,10 @@ export async function GET(req: NextRequest) {
     const reason = sp.get('reason')?.trim().toUpperCase() || 'ALL';
     const source = sp.get('source')?.trim().toUpperCase() || 'ALL';
     const grnId = sp.get('grnId')?.trim() || '';
+    const poId = sp.get('poId')?.trim() || '';
     const varianceStatus = sp.get('varianceStatus')?.trim().toUpperCase() || 'ALL';
+    const supplyType = sp.get('supplyType')?.trim().toUpperCase() || 'ALL';
+    const taxRateParam = sp.get('taxRate')?.trim() || '';
     const q = sp.get('q')?.trim() || '';
 
     if (supplierId && !mongoose.Types.ObjectId.isValid(supplierId)) {
@@ -133,6 +138,74 @@ export async function GET(req: NextRequest) {
       ),
     };
 
+    if (rawType === 'purchase-tax') {
+      const taxBillQuery: Record<string, unknown> = {
+        type: 'PURCHASE',
+        date: { $gte: from, $lte: to },
+      };
+      if (supplierId) taxBillQuery.supplier = supplierId;
+      if (productId) taxBillQuery['items.product'] = productId;
+
+      const taxVoucherQuery: Record<string, unknown> = {
+        type: 'EXPENSE',
+        date: { $gte: from, $lte: to },
+      };
+      if (supplierId) taxVoucherQuery.partyId = supplierId;
+
+      const dnTaxQuery: Record<string, unknown> = {
+        type: 'DEBIT_NOTE',
+        status: 'POSTED',
+        date: { $gte: from, $lte: to },
+      };
+      if (supplierId) dnTaxQuery.partyId = supplierId;
+
+      const [purchaseBills, expenseVouchers, debitNotes] = await Promise.all([
+        source === 'EXPENSE_VOUCHER'
+          ? Promise.resolve([] as RawPurchaseBill[])
+          : (Invoice.find(taxBillQuery)
+              .populate('supplier', 'name code gstin city stateCode')
+              .populate('items.product', 'name sku uom hsnCode')
+              .sort({ date: -1, invoiceNumber: -1 })
+              .lean() as unknown as Promise<RawPurchaseBill[]>),
+        source === 'PURCHASE_BILL'
+          ? Promise.resolve([] as RawExpenseVoucher[])
+          : (Voucher.find(taxVoucherQuery)
+              .sort({ date: -1, number: -1 })
+              .lean() as unknown as Promise<RawExpenseVoucher[]>),
+        Voucher.find(dnTaxQuery).sort({ date: -1, number: -1 }).lean() as unknown as Promise<
+          RawPurchaseDebitNote[]
+        >,
+      ]);
+
+      const supplierMetaById = new Map<string, { name?: string; code?: string; gstin?: string }>(
+        suppliersList.map((s: { _id: unknown; name?: string; code?: string; gstin?: string }) => [
+          String(s._id),
+          { name: s.name, code: s.code, gstin: s.gstin },
+        ])
+      );
+
+      const parsedTaxRate = taxRateParam !== '' && taxRateParam !== 'ALL' ? Number(taxRateParam) : undefined;
+      const result = buildPurchaseTaxReport(purchaseBills, expenseVouchers, supplierMetaById, debitNotes, {
+        source,
+        supplierId: supplierId || undefined,
+        productId: productId || undefined,
+        status,
+        taxRate: parsedTaxRate,
+        supplyType,
+        q,
+      });
+
+      return NextResponse.json({
+        type: rawType,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        ...result,
+        filterOptions,
+        company,
+        generatedBy,
+      });
+    }
+
     if (rawType === 'expense-purchase') {
       const voucherQuery: Record<string, unknown> = {
         type: 'EXPENSE',
@@ -175,6 +248,58 @@ export async function GET(req: NextRequest) {
         productId: productId || undefined,
         status,
         q,
+      });
+
+      return NextResponse.json({
+        type: rawType,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+        ...result,
+        filterOptions,
+        company,
+        generatedBy,
+      });
+    }
+
+    if (rawType === 'po-zoom') {
+      const poQuery: Record<string, unknown> = {
+        orderDate: { $gte: from, $lte: to },
+      };
+      if (supplierId) poQuery.supplier = supplierId;
+      if (productId) poQuery['items.product'] = productId;
+      if (status === 'ACTIVE') poQuery.status = { $nin: ['CANCELLED', 'DRAFT'] };
+      else if (status !== 'ALL') poQuery.status = status;
+
+      const pos = (await PurchaseOrder.find(poQuery)
+        .populate('supplier', 'name code gstin city address phone')
+        .populate('items.product', 'name sku uom hsnCode')
+        .sort({ orderDate: -1, poNumber: -1 })
+        .lean()) as unknown as RawPurchaseOrderDoc[];
+
+      const poIds = pos.map(p => p._id);
+      const poNumbers = pos.map(p => p.poNumber).filter(Boolean);
+
+      const [grnsForPos, billsForPos] = poIds.length
+        ? await Promise.all([
+            GRN.find({ po: { $in: poIds } })
+              .populate('items.product', 'name sku uom hsnCode')
+              .sort({ createdAt: -1 })
+              .lean() as unknown as Promise<RawGRNDoc[]>,
+            Invoice.find({
+              type: 'PURCHASE',
+              status: { $ne: 'CANCELLED' },
+              $or: [{ order: { $in: poIds } }, ...(poNumbers.length ? [{ poNumber: { $in: poNumbers } }] : [])],
+            })
+              .select('invoiceNumber vendorBillNumber poNumber date totalAmount status')
+              .sort({ date: -1 })
+              .lean() as unknown as Promise<RawPurchaseBill[]>,
+          ])
+        : [[], []];
+
+      const result = buildPOZoomReport(pos, grnsForPos, billsForPos, {
+        productId: productId || undefined,
+        q,
+        poId: poId || undefined,
       });
 
       return NextResponse.json({
