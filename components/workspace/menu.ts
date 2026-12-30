@@ -55,8 +55,10 @@ export const MENU: MenuNode[] = [
   {
     label: 'Production', children: [
       { label: 'Work Orders', href: '/dashboard/production' },
-      { label: 'Material Requests', href: '/dashboard/procurement?tab=MRN' },
-      { label: 'Shop Floor (WIP)', href: '/dashboard/production/wip' },
+      { label: 'Input to Production', href: '/dashboard/production/wip?tab=INPUT' },
+      { label: 'Production Flow (WIP)', href: '/dashboard/production/wip' },
+      { label: 'Output to Production', href: '/dashboard/production/wip?tab=OUTPUT' },
+      { label: 'Material Requisitions', href: '/dashboard/procurement?tab=MRN' },
       { label: 'Quality Checks', href: '/dashboard/quality' },
       { label: 'Machine Runs & OEE', href: '/dashboard/oee' },
       {

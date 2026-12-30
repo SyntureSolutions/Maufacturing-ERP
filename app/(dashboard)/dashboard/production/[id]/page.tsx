@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
@@ -16,41 +16,147 @@ import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 const TONE: Record<string, string> = { PLANNED: 'info', IN_PROGRESS: 'critical', COMPLETED: 'positive', ON_HOLD: 'negative', CANCELLED: 'negative' };
 const READY: Record<string, string> = { NO_MRN: 'No material requisition yet', READY: 'Material reserved', SHORTFALL: 'Material short', ISSUED: 'Material issued' };
-const HEADER_TABS = ['General', 'Material', 'Quality', 'Cost', 'Sub-assemblies'];
-const words = (v: any) => String(v || '').replace(/_/g, ' ');
-const stamp = (d: any) => (d ? new Date(d).toLocaleString('en-GB') : '—');
+const HEADER_TABS = ['General', 'Input to Production', 'Output to Production', 'Cost', 'Sub-assemblies'];
+const words = (v: unknown) => String(v || '').replace(/_/g, ' ');
+const stamp = (d: unknown) => (d ? new Date(String(d)).toLocaleString('en-GB') : '—');
+
+interface WoStage {
+  seq: number;
+  name: string;
+  inQty: number;
+  good: number;
+  scrap: number;
+  rework: number;
+}
+interface WoStageLog {
+  at?: string;
+  seq: number;
+  stageName?: string;
+  operator?: string;
+  input: number;
+  good: number;
+  scrap: number;
+  rework: number;
+  notes?: string;
+}
+interface WoSfgTransfer {
+  batchCode?: string;
+  toWorkOrder?: string;
+  fromWorkOrder?: string;
+  atStage?: number;
+  quantity: number;
+  at?: string;
+}
+interface WoQcCheck {
+  name: string;
+  standard?: string;
+  actual?: string;
+  result: string;
+}
+interface WoRecord {
+  _id: string;
+  woNumber: string;
+  demandType?: string;
+  status: string;
+  priority?: string;
+  quantity: number;
+  createdAt?: string;
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
+  salesOrder?: string;
+  salesOrderRef?: string;
+  parentWorkOrder?: string;
+  assignedMachine?: { name?: string };
+  bom?: { _id?: string; bomNumber?: string; version?: string };
+  product?: { sku?: string; name?: string; uom?: string };
+  stages?: WoStage[];
+  stageLogs?: WoStageLog[];
+  readiness?: { status: string; mrn?: { number: string; status: string }; short?: unknown[] };
+  fgQc?: { status?: string; inspector?: string; signature?: string; certificateNo?: string; checks?: WoQcCheck[] };
+  fgReceivedQty?: number;
+  fgApprovedQty?: number;
+  fgScrapQty?: number;
+  materialCost?: number;
+  costTransferred?: number;
+  qcGatePassed?: boolean;
+  qcStatus?: string;
+  sfgIssuedOut?: WoSfgTransfer[];
+  sfgReceived?: WoSfgTransfer[];
+}
+interface InputHoldSummary { batchNumber: string; quantity: number }
+interface InputRequiredLine {
+  productId: string;
+  name: string;
+  sku: string;
+  uom: string;
+  requiredQty: number;
+  reservedQty: number;
+  issuedQty: number;
+  holds?: InputHoldSummary[];
+}
+interface InputViewData { requiredLines?: InputRequiredLine[] }
+interface OutputBatchSummary {
+  _id: string;
+  batchNumber: string;
+  store?: string;
+  qualityStatus?: string;
+  initialQuantity: number;
+  purchasePrice: number;
+}
+interface OutputViewData { batches?: OutputBatchSummary[] }
 
 export default function WorkOrderObjectPage() {
   const { id } = useParams<{ id: string }>();
-  const [wo, setWo] = useState<any | null>(null);
+  const [wo, setWo] = useState<WoRecord | null>(null);
+  const [inputView, setInputView] = useState<InputViewData | null>(null);
+  const [outputView, setOutputView] = useState<OutputViewData | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState({ header: true, stages: true, logs: true });
   const [tab, setTab] = useState(HEADER_TABS[0]);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/production/${id}`);
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) setWo(data); else setError(data.error || 'Could not load the work order.');
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [res, inRes, outRes] = await Promise.all([
+        fetch(`/api/production/${id}`),
+        fetch(`/api/production/${id}/input-to-production`).catch(() => null),
+        fetch(`/api/production/${id}/output-to-production`).catch(() => null),
+      ]);
+      const data = await res.json().catch(() => ({}));
+      if (cancelled) return;
+      if (res.ok) setWo(data); else setError(data.error || 'Could not load the work order.');
+      if (inRes?.ok) {
+        const inData = await inRes.json().catch(() => null);
+        if (!cancelled) setInputView(inData);
+      }
+      if (outRes?.ok) {
+        const outData = await outRes.json().catch(() => null);
+        if (!cancelled) setOutputView(outData);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [id]);
-  useEffect(() => { load(); }, [load]);
 
   if (error) return <div className="ui-page"><Alert ok={false}>{error}</Alert><Link href="/dashboard/production" className="btn btn-secondary btn-sm w-fit">Back to production</Link></div>;
   if (!wo) return <DetailShimmer />;
 
   const p = wo.product || {};
-  const stages: any[] = wo.stages || [];
-  const logs: any[] = [...(wo.stageLogs || [])].reverse();
+  const stages = wo.stages || [];
+  const logs = [...(wo.stageLogs || [])].reverse();
   const ready = wo.readiness || { status: 'NO_MRN' };
   const fg = wo.fgQc;
   const made = wo.fgReceivedQty || 0;
-  const sfgOut: any[] = wo.sfgIssuedOut || [];
-  const sfgIn: any[] = wo.sfgReceived || [];
+  const sfgOut = wo.sfgIssuedOut || [];
+  const sfgIn = wo.sfgReceived || [];
   const unitCost = made > 0 && (wo.costTransferred || 0) > 0 ? (wo.costTransferred || 0) / made : null;
 
   return (
     <div className="ui-page !gap-0">
       <div className="obj-toolbar">
         <Link href="/dashboard/production" className="btn btn-sm btn-secondary"><ArrowLeft className="h-4 w-4" /> Production</Link>
+        <Link href={`/dashboard/production/wip?woId=${wo._id}`} className="btn btn-sm btn-primary">Input / Output Execution</Link>
         <JobCardButton workOrderId={wo._id} label="Job card" />
         <LineageDrawer type="WORK_ORDER" id={wo._id} label="Document chain" />
         <AttachmentDrawer entityType="WORK_ORDER" entityId={wo._id} label="Attachments" />
@@ -77,23 +183,59 @@ export default function WorkOrderObjectPage() {
             <Field label="Bill of Materials">{wo.bom ? <Link className="text-[var(--erp-accent)] hover:underline" href={`/dashboard/masters/bom?id=${wo.bom._id || wo.bom}`}>{wo.bom?.bomNumber ? `${wo.bom.bomNumber} · ` : ''}{wo.bom?.version ? `Version ${wo.bom.version}` : 'Open BOM'}</Link> : ''}</Field>
           </div>}
 
-          {tab === 'Material' && <div className="form-grid">
-            <Field label="Material Readiness"><span className={`status-text status-text--${ready.status === 'SHORTFALL' ? 'negative' : ready.status === 'NO_MRN' ? 'critical' : 'positive'}`}>{READY[ready.status] || ready.status}</span></Field>
-            <Field label="Material Requisition">{ready.mrn ? `${ready.mrn.number} (${words(ready.mrn.status)})` : ''}</Field>
-            <Field label="Lines Short">{ready.short?.length ? String(ready.short.length) : ready.status === 'NO_MRN' ? '' : 'None'}</Field>
-          </div>}
-
-          {tab === 'Quality' && <div className="space-y-3">
-            <div className="form-grid">
-              <Field label="Work Order QC">{words(wo.qcStatus)}</Field><Field label="QC Gate">{wo.qcGatePassed ? 'Passed' : 'Not passed'}</Field>
-              <Field label="QC Notes">{wo.qcNotes}</Field>
-              <Field label="Finished Goods QC">{fg ? words(fg.status) : 'Not inspected'}</Field>
-              <Field label="Approved Units">{fmtQty(wo.fgApprovedQty || 0)}</Field><Field label="Scrapped Units">{fmtQty(wo.fgScrapQty || 0)}</Field>
-              <Field label="Inspector">{fg?.inspector ? `${fg.inspector}${fg.signature ? ` (signed ${fg.signature})` : ''}` : ''}</Field><Field label="Certificate">{fg?.certificateNo}</Field>
+          {tab === 'Input to Production' && (
+            <div className="space-y-3">
+              <div className="form-grid">
+                <Field label="Input Readiness"><span className={`status-text status-text--${ready.status === 'SHORTFALL' ? 'negative' : ready.status === 'NO_MRN' ? 'critical' : 'positive'}`}>{READY[ready.status] || ready.status}</span></Field>
+                <Field label="Material Requisition">{ready.mrn ? `${ready.mrn.number} (${words(ready.mrn.status)})` : '—'}</Field>
+                <Field label="Issued Material Cost">{fmtInr(wo.materialCost || 0)}</Field>
+                <Field label="Lines Short">{ready.short?.length ? String(ready.short.length) : ready.status === 'NO_MRN' ? '—' : 'None'}</Field>
+              </div>
+              {(inputView?.requiredLines?.length ?? 0) > 0 && (
+                <div className="table-wrap !shadow-none">
+                  <table className="text-left text-sm">
+                    <thead><tr><th>Material</th><th>SKU</th><th className="text-right">Required</th><th className="text-right">Reserved</th><th className="text-right">Issued</th><th>Batches</th></tr></thead>
+                    <tbody>{(inputView?.requiredLines ?? []).map(l => (
+                      <tr key={l.productId}>
+                        <td>{l.name}</td><td className="num">{l.sku}</td>
+                        <td className="text-right num">{fmtQty(l.requiredQty)} {l.uom}</td>
+                        <td className="text-right num">{fmtQty(l.reservedQty)}</td>
+                        <td className="text-right num font-semibold">{fmtQty(l.issuedQty)}</td>
+                        <td className="text-xs">{l.holds?.map(h => `${h.batchNumber} (${fmtQty(h.quantity)})`).join(', ') || '—'}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
             </div>
-            {(fg?.checks || []).length > 0 && <div className="table-wrap !shadow-none"><table className="text-left text-sm"><thead><tr><th>Check</th><th>Standard</th><th>Actual</th><th>Result</th></tr></thead>
-              <tbody>{fg.checks.map((c: any, k: number) => <tr key={k}><td>{c.name}</td><td>{c.standard || '—'}</td><td>{c.actual || '—'}</td><td><span className={`status-text status-text--${c.result === 'PASS' ? 'positive' : 'negative'}`}>{c.result}</span></td></tr>)}</tbody></table></div>}
-          </div>}
+          )}
+
+          {tab === 'Output to Production' && (
+            <div className="space-y-3">
+              <div className="form-grid">
+                <Field label="Stage Units Ready">{fmtQty(made)}</Field>
+                <Field label="Approved Output">{fmtQty(wo.fgApprovedQty || 0)}</Field>
+                <Field label="Scrapped Output">{fmtQty(wo.fgScrapQty || 0)}</Field>
+                <Field label="Pending Output">{fmtQty(Math.max(0, made - (wo.fgApprovedQty || 0) - (wo.fgScrapQty || 0)))}</Field>
+                <Field label="Output Status">{fg ? words(fg.status) : 'Pending'}</Field>
+                <Field label="QC Gate">{wo.qcGatePassed ? 'Passed' : words(wo.qcStatus)}</Field>
+                <Field label="Recorded By">{fg?.inspector ? `${fg.inspector}${fg.signature ? ` (signed ${fg.signature})` : ''}` : '—'}</Field>
+                <Field label="Certificate">{fg?.certificateNo || '—'}</Field>
+              </div>
+              {(outputView?.batches?.length ?? 0) > 0 && (
+                <div className="table-wrap !shadow-none">
+                  <table className="text-left text-sm">
+                    <thead><tr><th>Output Batch</th><th>Store</th><th>Quality</th><th className="text-right">Qty</th><th className="text-right">Unit Cost</th></tr></thead>
+                    <tbody>{(outputView?.batches ?? []).map(b => (
+                      <tr key={b._id}><td className="num font-semibold">{b.batchNumber}</td><td>{b.store}</td><td>{b.qualityStatus}</td><td className="text-right num">{fmtQty(b.initialQuantity)}</td><td className="text-right num">{fmtInr(b.purchasePrice)}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+              {(fg?.checks || []).length > 0 && <div className="table-wrap !shadow-none"><table className="text-left text-sm"><thead><tr><th>Check</th><th>Standard</th><th>Actual</th><th>Result</th></tr></thead>
+                <tbody>{(fg?.checks ?? []).map((c, k) => <tr key={k}><td>{c.name}</td><td>{c.standard || '—'}</td><td>{c.actual || '—'}</td><td><span className={`status-text status-text--${c.result === 'PASS' ? 'positive' : 'negative'}`}>{c.result}</span></td></tr>)}</tbody></table></div>}
+            </div>
+          )}
 
           {tab === 'Cost' && <div className="form-grid">
             <Field label="Material Issued">{fmtInr(wo.materialCost || 0)}</Field><Field label="Moved to Finished Goods or Scrap">{fmtInr(wo.costTransferred || 0)}</Field>

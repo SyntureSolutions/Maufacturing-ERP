@@ -363,6 +363,24 @@ export default function ProductionPage() {
                         <Settings className="w-3.5 h-3.5 text-slate-400" />
                         <span className="truncate">{wo.assignedMachine?.name || 'No Machine Assigned'}</span>
                       </div>
+
+                      {!String(orderId).startsWith('wo-') && (
+                        <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] font-semibold">
+                          <Link
+                            href={`/dashboard/production/${orderId}`}
+                            className="text-slate-600 hover:text-indigo-600 transition-colors"
+                          >
+                            View Order
+                          </Link>
+                          <Link
+                            href={`/dashboard/production/wip?woId=${orderId}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Input / Output Flow
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -471,11 +489,15 @@ export default function ProductionPage() {
             {/* Actions */}
             <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
               <Link
-                href={qcBlockModal.reason === 'OUTPUTS_NOT_RECORDED' ? '/dashboard/production/wip' : '/dashboard/quality'}
+                href={
+                  qcBlockModal.reason === 'OUTPUTS_NOT_RECORDED'
+                    ? `/dashboard/production/wip?woId=${qcBlockModal.id || ''}&tab=OUTPUT`
+                    : '/dashboard/quality'
+                }
                 className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
               >
                 <ExternalLink className="w-4 h-4 text-amber-400" />
-                {qcBlockModal.reason === 'OUTPUTS_NOT_RECORDED' ? 'Record it on the WIP board' : 'Go to Quality Control Desk'}
+                {qcBlockModal.reason === 'OUTPUTS_NOT_RECORDED' ? 'Open Output to Production' : 'Go to Quality Control Desk'}
               </Link>
               <button
                 onClick={() => setQcBlockModal({ isOpen: false, error: '' })}
