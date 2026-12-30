@@ -17,6 +17,10 @@ let routingApi: typeof import('@/app/api/production/[id]/routing/route');
 let stageOutApi: typeof import('@/app/api/production/[id]/stage-output/route');
 let inputApi: typeof import('@/app/api/production/[id]/input-to-production/route');
 let outputApi: typeof import('@/app/api/production/[id]/output-to-production/route');
+let issueSlipPdfApi: typeof import('@/app/api/production/[id]/issue-slip/pdf/route');
+let productionSlipPdfApi: typeof import('@/app/api/production/[id]/production-slip/pdf/route');
+let issueSlipLib: typeof import('@/lib/issueSlipPdf');
+let productionSlipLib: typeof import('@/lib/productionSlipPdf');
 
 beforeAll(async () => {
   await startDb();
@@ -26,6 +30,10 @@ beforeAll(async () => {
   stageOutApi = await import('@/app/api/production/[id]/stage-output/route');
   inputApi = await import('@/app/api/production/[id]/input-to-production/route');
   outputApi = await import('@/app/api/production/[id]/output-to-production/route');
+  issueSlipPdfApi = await import('@/app/api/production/[id]/issue-slip/pdf/route');
+  productionSlipPdfApi = await import('@/app/api/production/[id]/production-slip/pdf/route');
+  issueSlipLib = await import('@/lib/issueSlipPdf');
+  productionSlipLib = await import('@/lib/productionSlipPdf');
 });
 afterAll(stopDb);
 
@@ -39,6 +47,8 @@ describe('Input to Production -> WIP Stages -> Output to Production flow', () =>
       expect((await call(inputApi.POST, 'POST', { action: 'create_mrn' }, { id: fakeId })).status).toBe(401);
       expect((await call(outputApi.GET, 'GET', undefined, { id: fakeId })).status).toBe(401);
       expect((await call(outputApi.POST, 'POST', { approvedQty: 1 }, { id: fakeId })).status).toBe(401);
+      expect((await call(issueSlipPdfApi.GET, 'GET', undefined, { id: fakeId })).status).toBe(401);
+      expect((await call(productionSlipPdfApi.GET, 'GET', undefined, { id: fakeId })).status).toBe(401);
     } finally {
       state.user = prev;
     }
@@ -343,5 +353,131 @@ describe('Input to Production -> WIP Stages -> Output to Production flow', () =>
     const woRolledBack = await WorkOrder.findById(woId).lean();
     expect(woRolledBack?.fgApprovedQty || 0).toBe(0);
     expect(await Batch.countDocuments({ product: fg._id })).toBe(0);
+    await PeriodLock.deleteMany({});
+  });
+
+  it('generates Issue Slip data and A4 PDF with BOM fallback and multi-rate issued batches', async () => {
+    asAdmin();
+    const category = new mongoose.Types.ObjectId();
+    const rm = await Product.create({
+      sku: 'RM-SLIP-1',
+      barcode: 'BC-SLIP-1',
+      name: 'Copper Wire 15.5 SWG',
+      productType: 'RAW_MATERIAL',
+      category,
+      uom: 'kg',
+      purchasePrice: 450,
+    });
+    const fg = await Product.create({
+      sku: 'FG-SLIP-1',
+      name: 'Stator Coil Assembly',
+      productType: 'FINISHED_GOOD',
+      category,
+      uom: 'pcs',
+      costPrice: 1200,
+    });
+    const bom = await BillOfMaterials.create({
+      product: fg._id,
+      bomNumber: 'BOM-SLIP-1',
+      version: '1.0',
+      status: 'ACTIVE',
+      components: [{ product: rm._id, quantity: 3, scrapPercentage: 0, unit: 'kg' }],
+    });
+
+    const woRes = await call(prodApi.POST, 'POST', {
+      product: id(fg),
+      bom: id(bom),
+      quantity: 4,
+    });
+    expect(woRes.status).toBe(201);
+    const woId = id(woRes.json);
+
+    // Before MRN exists, Issue Slip falls back cleanly to BOM requirements & product purchasePrice
+    const preSlip = await issueSlipLib.getIssueSlipData(woId);
+    expect(preSlip?.lines.length).toBe(1);
+    expect(preSlip?.totalQuantity).toBe(12);
+    expect(preSlip?.totalAmount).toBe(5400);
+
+    // After two batches at different costs (500 and 600) are reserved & issued, Issue Slip captures exact batch values
+    await Batch.create([
+      {
+        batchNumber: 'SLIP-B1',
+        product: rm._id,
+        initialQuantity: 5,
+        currentQuantity: 5,
+        allocatedQuantity: 0,
+        purchasePrice: 500,
+        expiryDate: new Date('2035-01-01'),
+        store: 'RM',
+        qualityStatus: 'APPROVED',
+      },
+      {
+        batchNumber: 'SLIP-B2',
+        product: rm._id,
+        initialQuantity: 10,
+        currentQuantity: 10,
+        allocatedQuantity: 0,
+        purchasePrice: 600,
+        expiryDate: new Date('2036-01-01'),
+        store: 'RM',
+        qualityStatus: 'APPROVED',
+      },
+    ]);
+
+    const mrnCreate = await call(inputApi.POST, 'POST', { action: 'create_mrn' }, { id: woId });
+    expect(mrnCreate.status).toBe(201);
+    const mrnId = id(mrnCreate.json.activeMrn);
+    const mrnIssue = await call(
+      inputApi.POST,
+      'POST',
+      { action: 'issue_materials', mrnId, scans: ['BC-SLIP-1'] },
+      { id: woId }
+    );
+    expect(mrnIssue.status).toBe(200);
+
+    const postSlip = await issueSlipLib.getIssueSlipData(woId);
+    expect(postSlip?.voucherNo).toBe(mrnCreate.json.activeMrn.number);
+    expect(postSlip?.lines.length).toBe(2);
+    expect(postSlip?.totalQuantity).toBe(12);
+    expect(postSlip?.totalAmount).toBe(6700); // 5*500 + 7*600
+
+    const pdfRes = await call(issueSlipPdfApi.GET, 'GET', undefined, { id: woId });
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.text.startsWith('%PDF-')).toBe(true);
+
+    const missingRes = await call(issueSlipPdfApi.GET, 'GET', undefined, { id: '65f011111111111111111188' });
+    expect(missingRes.status).toBe(404);
+
+    // Pre-output Production Slip falls back cleanly to planned quantity and WIP unit cost estimate
+    const preProdSlip = await productionSlipLib.getProductionSlipData(woId);
+    expect(preProdSlip?.lines.length).toBe(1);
+    expect(preProdSlip?.totalQuantity).toBe(4);
+    expect(preProdSlip?.totalAmount).toBe(6700);
+
+    // Advance stage receipt & record Output to Production (3 approved, 1 scrap) -> Production Slip reflects created FG batch @ 1675
+    await call(prodOneApi.PATCH, 'PATCH', { status: 'IN_PROGRESS' }, { id: woId });
+    await WorkOrder.updateOne({ _id: woId }, { $set: { fgReceivedQty: 4 } });
+    const outRes = await call(
+      outputApi.POST,
+      'POST',
+      { approvedQty: 3, scrapQty: 1, reason: 'Edge nick', signature: 'Admin Prod' },
+      { id: woId }
+    );
+    expect(outRes.status).toBe(200);
+
+    const postProdSlip = await productionSlipLib.getProductionSlipData(woId);
+    expect(postProdSlip?.approvedQty).toBe(3);
+    expect(postProdSlip?.scrapQty).toBe(1);
+    expect(postProdSlip?.lines.length).toBe(1);
+    expect(postProdSlip?.totalQuantity).toBe(3);
+    expect(postProdSlip?.lines[0].rate).toBe(1675);
+    expect(postProdSlip?.totalAmount).toBe(5025);
+
+    const prodPdfRes = await call(productionSlipPdfApi.GET, 'GET', undefined, { id: woId });
+    expect(prodPdfRes.status).toBe(200);
+    expect(prodPdfRes.text.startsWith('%PDF-')).toBe(true);
+
+    const prodMissingRes = await call(productionSlipPdfApi.GET, 'GET', undefined, { id: '65f011111111111111111188' });
+    expect(prodMissingRes.status).toBe(404);
   });
 });

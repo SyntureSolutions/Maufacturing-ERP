@@ -25,5 +25,7 @@ export const pdfUrl = {
   challan: (id: string) => `/api/delivery-challans/${id}/pdf`,
   bom: (id: string) => `/api/production/bom/${id}/pdf`,
   jobCard: (workOrderId: string) => `/api/production/${workOrderId}/jobcard/pdf`,
+  issueSlip: (workOrderId: string) => `/api/production/${workOrderId}/issue-slip/pdf`,
+  productionSlip: (workOrderId: string) => `/api/production/${workOrderId}/production-slip/pdf`,
   print: (type: string, id: string, query = '') => `/api/print/${type}/${id}${query ? `?${query}` : ''}`,
 };

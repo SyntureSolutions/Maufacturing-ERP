@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import WorkOrderModal from '@/components/modals/WorkOrderModal';
 import JobCardButton from '@/components/common/JobCardButton';
+import IssueSlipButton from '@/components/common/IssueSlipButton';
+import ProductionSlipButton from '@/components/common/ProductionSlipButton';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import Link from 'next/link';
@@ -257,7 +259,7 @@ export default function ProductionPage() {
 
                         {/* Action Buttons */}
                         <div className="flex flex-wrap items-center gap-1">
-                          {wo._id && !String(wo._id).startsWith('wo-') && (<><JobCardButton workOrderId={wo._id} /><LineageDrawer type="WORK_ORDER" id={wo._id} label="Chain" /><AttachmentDrawer entityType="WORK_ORDER" entityId={wo._id} label="Files" /></>)}
+                          {wo._id && !String(wo._id).startsWith('wo-') && (<><JobCardButton workOrderId={wo._id} /><IssueSlipButton workOrderId={wo._id} /><ProductionSlipButton workOrderId={wo._id} /><LineageDrawer type="WORK_ORDER" id={wo._id} label="Chain" /><AttachmentDrawer entityType="WORK_ORDER" entityId={wo._id} label="Files" /></>)}
                           {status === 'PLANNED' && (
                             <button
                               onClick={() => handleStatusUpdate(orderId, 'IN_PROGRESS')}

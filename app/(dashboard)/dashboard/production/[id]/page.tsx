@@ -9,6 +9,8 @@ import { Alert } from '@/components/ui';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
 import JobCardButton from '@/components/common/JobCardButton';
+import IssueSlipButton from '@/components/common/IssueSlipButton';
+import ProductionSlipButton from '@/components/common/ProductionSlipButton';
 import { DetailShimmer } from '@/components/workspace/Shimmer';
 
 // Work order as an object page: toolbar, header strip, Header tabs (general, material, quality, cost, sub-assemblies)
@@ -158,6 +160,8 @@ export default function WorkOrderObjectPage() {
         <Link href="/dashboard/production" className="btn btn-sm btn-secondary"><ArrowLeft className="h-4 w-4" /> Production</Link>
         <Link href={`/dashboard/production/wip?woId=${wo._id}`} className="btn btn-sm btn-primary">Input / Output Execution</Link>
         <JobCardButton workOrderId={wo._id} label="Job card" />
+        <IssueSlipButton workOrderId={wo._id} label="Issue Slip" />
+        <ProductionSlipButton workOrderId={wo._id} label="Production Slip" />
         <LineageDrawer type="WORK_ORDER" id={wo._id} label="Document chain" />
         <AttachmentDrawer entityType="WORK_ORDER" entityId={wo._id} label="Attachments" />
         <span className="ml-auto text-[13px] text-[var(--erp-muted)]">Created {fmtDay(wo.createdAt)}</span>
@@ -185,6 +189,9 @@ export default function WorkOrderObjectPage() {
 
           {tab === 'Input to Production' && (
             <div className="space-y-3">
+              <div className="flex justify-end">
+                <IssueSlipButton workOrderId={wo._id} label="Print Issue Slip" />
+              </div>
               <div className="form-grid">
                 <Field label="Input Readiness"><span className={`status-text status-text--${ready.status === 'SHORTFALL' ? 'negative' : ready.status === 'NO_MRN' ? 'critical' : 'positive'}`}>{READY[ready.status] || ready.status}</span></Field>
                 <Field label="Material Requisition">{ready.mrn ? `${ready.mrn.number} (${words(ready.mrn.status)})` : '—'}</Field>
@@ -212,6 +219,9 @@ export default function WorkOrderObjectPage() {
 
           {tab === 'Output to Production' && (
             <div className="space-y-3">
+              <div className="flex justify-end">
+                <ProductionSlipButton workOrderId={wo._id} label="Print Production Slip" />
+              </div>
               <div className="form-grid">
                 <Field label="Stage Units Ready">{fmtQty(made)}</Field>
                 <Field label="Approved Output">{fmtQty(wo.fgApprovedQty || 0)}</Field>

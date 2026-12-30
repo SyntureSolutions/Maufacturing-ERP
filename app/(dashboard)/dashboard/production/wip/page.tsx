@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { PageHeader, Alert } from '@/components/ui';
 import JobCardButton from '@/components/common/JobCardButton';
+import IssueSlipButton from '@/components/common/IssueSlipButton';
+import ProductionSlipButton from '@/components/common/ProductionSlipButton';
 import { PdfButton, pdfUrl } from '@/components/workspace/PdfButton';
 import LineageDrawer from '@/components/common/LineageDrawer';
 import AttachmentDrawer from '@/components/common/AttachmentDrawer';
@@ -442,6 +444,8 @@ function ProductionExecutionContent() {
                 <Play className="h-3.5 w-3.5" /> Start Production
               </button>
             )}
+
+            <IssueSlipButton workOrderId={wo._id} label="Issue Slip" />
           </div>
         </div>
 
@@ -714,6 +718,8 @@ function ProductionExecutionContent() {
                   className={`${btn} btn-secondary text-slate-700`}
                 />
               )}
+
+              <ProductionSlipButton workOrderId={wo._id} label="Production Slip" />
             </div>
           </div>
 
@@ -855,6 +861,8 @@ function ProductionExecutionContent() {
                   Work Order Details
                 </Link>
                 <JobCardButton workOrderId={wo._id} />
+                <IssueSlipButton workOrderId={wo._id} />
+                <ProductionSlipButton workOrderId={wo._id} />
                 <LineageDrawer type="WORK_ORDER" id={wo._id} label="Chain" />
                 <AttachmentDrawer entityType="WORK_ORDER" entityId={wo._id} label="Files" />
               </div>
